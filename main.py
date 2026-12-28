@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Any
 
 import requests
@@ -7,6 +8,7 @@ from applicant.questions import CV_QUESTIONS, Question, required_questions
 from core.profile import Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
+from matching.match import filter_jobs
 
 
 class JobHunter:
@@ -27,10 +29,12 @@ class JobHunter:
             print(f"Kunde inte hämta från Arbetsförmedlingen: {error}")
             return
 
-        for job in jobs:
+        suitable = filter_jobs(jobs, profile, date.today())
+
+        for job in suitable:
             print(f"- {job.title} | {job.employer} | {job.municipality} | {job.employment_type}")
 
-        print(f"Antal jobb: {len(jobs)}")
+        print(f"Hittade {len(jobs)} jobb, {len(suitable)} är kvar efter bortsorteringen.")
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
         cv_text = self.ask_for_cv()

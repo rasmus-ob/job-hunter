@@ -35,6 +35,7 @@ class Job:
     employer: str
     description: str
     municipality: str
+    municipalities: list[str]  # An ad can have several workplaces
     region: str
     employment_type: str
     working_hours_type: str
@@ -44,6 +45,7 @@ class Job:
     application_url: str
     experience_required: bool | None  # None = not stated in the ad
     driving_license_required: bool | None
+    driving_licenses: list[str]  # Often empty even when a license is required
     must_have: JobRequirements
     nice_to_have: JobRequirements
 
@@ -60,6 +62,11 @@ class Job:
             employer=employer.get("name") or "",
             description=description.get("text") or "",
             municipality=workplace.get("municipality") or "",
+            municipalities=[
+                address["municipality"]
+                for address in payload.get("workplace_addresses") or []
+                if address.get("municipality")
+            ],
             region=workplace.get("region") or "",
             employment_type=(payload.get("employment_type") or {}).get("label") or "",
             working_hours_type=(payload.get("working_hours_type") or {}).get("label") or "",
@@ -69,6 +76,7 @@ class Job:
             application_url=application.get("url") or "",
             experience_required=payload.get("experience_required"),
             driving_license_required=payload.get("driving_license_required"),
+            driving_licenses=_labels(payload.get("driving_license")),
             must_have=JobRequirements.from_payload(payload.get("must_have")),
             nice_to_have=JobRequirements.from_payload(payload.get("nice_to_have")),
         )
