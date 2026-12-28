@@ -1,0 +1,126 @@
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+from typing import Any
+
+from core.profile import JobType
+
+LICENSES = {
+    "AM", "A1", "A2", "A", "B", "BE", "C1", "C1E", "C", "CE", "D1", "D1E", "D", "DE",
+}
+
+
+@dataclass
+class Question:
+    field: str  # The Profile field that the answer belongs to
+    text: str
+    parse: Callable[[str], Any]  # Raises ValueError with a message for the user
+
+
+def parse_text(answer: str) -> str:
+    if not answer:
+        raise ValueError("Du måste skriva ett svar.")
+    return answer
+
+
+def parse_list(answer: str) -> list[str]:
+    items = [item.strip() for item in answer.split(",") if item.strip()]
+    if not items:
+        raise ValueError("Du måste skriva minst ett svar.")
+    return items
+
+
+def parse_yes_no(answer: str) -> bool:
+    answers = {"ja": True, "j": True, "nej": False, "n": False}
+    if answer.lower() not in answers:
+        raise ValueError("Svara ja eller nej.")
+    return answers[answer.lower()]
+
+
+def parse_date(answer: str) -> date:
+    try:
+        return date.fromisoformat(answer)
+    except ValueError:
+        raise ValueError("Skriv datumet så här: 2027-06-07") from None
+
+
+def parse_optional_date(answer: str) -> date | None:
+    return parse_date(answer) if answer else None
+
+
+def parse_hours(answer: str) -> int | None:
+    if not answer:
+        return None
+    if not answer.isdecimal() or not 1 <= int(answer) <= 60:
+        raise ValueError("Skriv ett heltal mellan 1 och 60.")
+    return int(answer)
+
+
+def parse_job_types(answer: str) -> list[JobType]:
+    answers = {
+        "1": [JobType.SUMMER],
+        "2": [JobType.EXTRA],
+        "3": [JobType.SUMMER, JobType.EXTRA],
+    }
+    if answer not in answers:
+        raise ValueError("Svara 1, 2 eller 3.")
+    return answers[answer]
+
+
+def parse_licenses(answer: str) -> list[str]:
+    if answer.lower() in ("nej", "inget", "inga"):
+        return []
+    licenses = [item.upper() for item in parse_list(answer)]
+    for item in licenses:
+        if item not in LICENSES:
+            raise ValueError(f"Känner inte igen körkortet {item}. Skriv till exempel B, eller inget.")
+    return licenses
+
+
+def parse_municipalities(answer: str, known: list[str]) -> list[str]:
+    names = {name.lower(): name for name in known}
+    chosen = []
+    for item in parse_list(answer):
+        if item.lower() not in names:
+            raise ValueError(f"Hittar ingen kommun som heter {item}.")
+        chosen.append(names[item.lower()])
+    return chosen
+
+
+def required_questions(known_municipalities: list[str]) -> list[Question]:
+    """Return the questions that are always asked."""
+    return [
+        Question(
+            "municipalities",
+            "Vilka kommuner kan du jobba i? Skriv den du helst vill ha först, med komma emellan.",
+            lambda answer: parse_municipalities(answer, known_municipalities),
+        ),
+        Question(
+            "job_types", "Vad söker du? 1 = sommarjobb, 2 = extrajobb, 3 = båda", parse_job_types
+        ),
+        Question("available_from", "Från vilket datum kan du jobba? (ÅÅÅÅ-MM-DD)", parse_date),
+        Question(
+            "available_to",
+            "Till vilket datum? Tryck Enter om det inte finns något slut.",
+            parse_optional_date,
+        ),
+        Question("working_times", "Vilka dagar och tider kan du jobba?", parse_text),
+        Question(
+            "hours_per_week",
+            "Hur många timmar i veckan? Tryck Enter om det inte spelar någon roll.",
+            parse_hours,
+        ),
+        Question("is_adult", "Har du fyllt 18? (ja/nej)", parse_yes_no),
+        Question("preferred_jobs", "Vilken typ av jobb vill du helst ha?", parse_text),
+        Question("unwanted_jobs", "Finns det något du inte vill eller kan jobba med?", parse_text),
+    ]
+
+
+# Asked only when the CV does not give the answer
+CV_QUESTIONS = [
+    Question("driving_licenses", "Vilket körkort har du? Skriv inget om du saknar.", parse_licenses),
+    Question("has_car", "Har du tillgång till bil? (ja/nej)", parse_yes_no),
+    Question("studies", "Vad pluggar du?", parse_text),
+    Question("graduation", "När är du klar med studierna?", parse_text),
+    Question("languages", "Vilka språk talar du? Skriv med komma emellan.", parse_list),
+]

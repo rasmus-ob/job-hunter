@@ -9,14 +9,14 @@ class JobSearcher:
     MAX_OFFSET = 2000  # The API rejects higher values
 
     def search_jobs(
-        self, municipality: str, employment_types: list[str], query: str = ""
+        self, municipalities: list[str], employment_types: list[str], query: str = ""
     ) -> list[Job]:
         """Search once per employment type and merge the results by job id."""
         jobs: dict[str, Job] = {}
 
         for employment_type in employment_types:
             params = {
-                "municipality": municipality,
+                "municipality": municipalities,
                 "employment-type": employment_type,
                 "sort": "pubdate-desc",
             }
@@ -28,7 +28,7 @@ class JobSearcher:
 
         return list(jobs.values())
 
-    def _fetch_all(self, params: dict[str, str]) -> list[Job]:
+    def _fetch_all(self, params: dict[str, str | list[str]]) -> list[Job]:
         """Fetch every page of one search. Raises requests.RequestException on failure."""
         jobs: list[Job] = []
 
