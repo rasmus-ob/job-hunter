@@ -5,3 +5,11 @@ __pycache__
 build
 dist
 *.egg-info
+
+# Personal data: CV files and generated applications
+/output/
+/cv/
+*.pdf
+*.doc
+*.docx
+*.odt
