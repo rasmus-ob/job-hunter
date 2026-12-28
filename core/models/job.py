@@ -1,21 +1,32 @@
-
 from dataclasses import dataclass
 from typing import Any, Self
 
-@dataclass
-class JobMustHave:
-    education: list[str]
-    education_level: list[str]
-    languages: list[str]
-    skills: list[str]
-    work_experiences: list[dict]
+
+def _labels(items: list[dict[str, Any]] | None) -> list[str]:
+    """Pick out the readable names from a list of API objects."""
+    return [item["label"] for item in items or [] if item.get("label")]
+
 
 @dataclass
-class JobNiceToHave:
+class JobRequirements:
     education: list[str]
     education_level: list[str]
     languages: list[str]
     skills: list[str]
+    work_experiences: list[str]
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any] | None) -> Self:
+        payload = payload or {}
+
+        return cls(
+            education=_labels(payload.get("education")),
+            education_level=_labels(payload.get("education_level")),
+            languages=_labels(payload.get("languages")),
+            skills=_labels(payload.get("skills")),
+            work_experiences=_labels(payload.get("work_experiences")),
+        )
+
 
 @dataclass
 class Job:
@@ -31,10 +42,10 @@ class Job:
     webpage_url: str
     application_email: str
     application_url: str
-    exprience_requried: bool
-    driving_licensed_required: bool
-    must_have: 
-    nice_to_have: 
+    experience_required: bool | None  # None = not stated in the ad
+    driving_license_required: bool | None
+    must_have: JobRequirements
+    nice_to_have: JobRequirements
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> Self:
@@ -56,4 +67,8 @@ class Job:
             webpage_url=payload.get("webpage_url") or "",
             application_email=application.get("email") or "",
             application_url=application.get("url") or "",
+            experience_required=payload.get("experience_required"),
+            driving_license_required=payload.get("driving_license_required"),
+            must_have=JobRequirements.from_payload(payload.get("must_have")),
+            nice_to_have=JobRequirements.from_payload(payload.get("nice_to_have")),
         )
