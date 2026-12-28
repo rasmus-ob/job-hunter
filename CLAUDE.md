@@ -17,19 +17,19 @@ Målet nu är en demo som går att visa upp. Automatiskt flöde är viktigare ä
 Stavningen av mappar och filer är ett förslag. Titta på de riktiga namnen först och byt inte namn på något utan att fråga.
 
 ```
-job_hunter/
+job-hunter/
   main.py                 startar programmet, enda filen som pratar med användaren
   core/
-    job_ad.py             JobAd, modellen för en annons, används av alla moduler
-    job_validator.py      JobValidator, kontrollerar annonser
+    models/job.py         Job, modellen för en annons, och JobRequirements, kraven i den
+    job_validator.py      PLANERAD: JobValidator, kontrollerar annonser
     profile.py            PLANERAD: Profile, studentens uppgifter
   job_searcher/
-    job_searcher.py       JobSearcher, hämtar annonser och returnerar JobAd
+    job_searcher.py       JobSearcher, hämtar annonser och returnerar Job
   applicant/              PLANERAD
     cv.py                 CV-fil -> Profile
     questions.py          startfrågorna, fyller i det som saknas i Profile
   matching/match.py       PLANERAD: sorterar bort och väljer fem jobb
-  writing/write.py        PLANERAD: Profile + JobAd -> CV och brev
+  writing/write.py        PLANERAD: Profile + Job -> CV och brev
   pipeline.py             PLANERAD: kör allt i ordning
   output/                 PLANERAD: färdiga ansökningar som textfiler
 ```
@@ -51,9 +51,9 @@ job_hunter/
 
 Gör en sökning per jobbtyp och slå ihop svaren på `id`. Sök bara när användaren ber om det. API:et är inte till för att ladda ner alla annonser.
 
-**Hämtas redan:** id, titel (`headline`), arbetsgivare, beskrivning, kommun, region, anställningstyp, arbetstid, sista ansökningsdag, `webpage_url`, och e-post och länk från `application_details`.
+**Hämtas redan:** id, titel (`headline`), arbetsgivare, beskrivning, kommun, region, anställningstyp, arbetstid, sista ansökningsdag, `webpage_url`, e-post och länk från `application_details`, `experience_required`, `driving_license_required`, `must_have` och `nice_to_have`.
 
-**Saknas, behövs för att sortera bort jobb:** `experience_required`, `driving_license_required`, `must_have`.
+`experience_required` och `driving_license_required` är `None` när annonsen inte anger något. Det betyder okänt, inte att kravet saknas.
 
 Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 
@@ -84,7 +84,7 @@ CV:t läses från fil först. Fråga 7–9 ställs bara om CV:t inte ger svaret.
 
 ## Byggordning
 
-1. Hämta annonser och lägg till de tre fälten som saknas
+1. KLART: Hämta annonser
 2. Läs CV från fil
 3. Startfrågor
 4. Matchning
