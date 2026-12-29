@@ -34,6 +34,7 @@ class Job:
     title: str
     employer: str
     description: str
+    occupation_field: str  # For example "Data/IT"
     municipality: str
     municipalities: list[str]  # An ad can have several workplaces
     region: str
@@ -61,6 +62,7 @@ class Job:
             title=payload.get("headline") or "",
             employer=employer.get("name") or "",
             description=description.get("text") or "",
+            occupation_field=(payload.get("occupation_field") or {}).get("label") or "",
             municipality=workplace.get("municipality") or "",
             municipalities=[
                 address["municipality"]

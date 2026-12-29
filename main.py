@@ -11,7 +11,7 @@ from core.profile import Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
 from matching.match import filter_jobs
-from matching.rank import MAX_JOBS, pick_best_jobs
+from matching.rank import pick_best_jobs
 
 
 class JobHunter:
@@ -35,8 +35,6 @@ class JobHunter:
         suitable = filter_jobs(jobs, profile, date.today())
 
         print(f"Hittade {len(jobs)} jobb, {len(suitable)} är kvar efter bortsorteringen.")
-        if len(suitable) > MAX_JOBS:
-            print(f"AI:n läser bara {MAX_JOBS} av dem.")
 
         print("AI:n väljer de bästa jobben. Det kan ta någon minut...")
         try:
