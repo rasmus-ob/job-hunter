@@ -9,6 +9,7 @@ description = "Terminal program that helps students find summer and part-time jo
 requires-python = ">=3.11"
 dependencies = [
     "pypdf>=7.4",
+    "python-dotenv>=1.2",
     "requests>=2.31",
 ]
 

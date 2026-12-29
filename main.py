@@ -2,13 +2,16 @@ from datetime import date
 from typing import Any
 
 import requests
+from dotenv import load_dotenv
 
 from applicant.cv import CvError, read_cv
 from applicant.questions import CV_QUESTIONS, Question, required_questions
+from core.ai import AiError
 from core.profile import Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
 from matching.match import filter_jobs
+from matching.rank import MAX_JOBS, pick_best_jobs
 
 
 class JobHunter:
@@ -31,10 +34,25 @@ class JobHunter:
 
         suitable = filter_jobs(jobs, profile, date.today())
 
-        for job in suitable:
-            print(f"- {job.title} | {job.employer} | {job.municipality} | {job.employment_type}")
-
         print(f"Hittade {len(jobs)} jobb, {len(suitable)} är kvar efter bortsorteringen.")
+        if len(suitable) > MAX_JOBS:
+            print(f"AI:n läser bara {MAX_JOBS} av dem.")
+
+        print("AI:n väljer de bästa jobben. Det kan ta någon minut...")
+        try:
+            matches = pick_best_jobs(suitable, profile)
+        except AiError as error:
+            print(error)
+            return
+
+        if not matches:
+            print("Inget jobb passade tillräckligt bra.")
+
+        for number, match in enumerate(matches, start=1):
+            print(f"\n{number}. {match.job.title} ({match.score}/100)")
+            print(f"   {match.job.employer}, {match.job.municipality}")
+            print(f"   {match.reason}")
+            print(f"   {match.job.webpage_url}")
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
         cv_text = self.ask_for_cv()
@@ -68,4 +86,5 @@ class JobHunter:
 
 
 if __name__ == "__main__":
+    load_dotenv()
     JobHunter().run()
