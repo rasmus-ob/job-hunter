@@ -26,8 +26,18 @@ from matching.rank import pick_best_jobs
 from writing.save import save_application
 from writing.write import write_application
 
+try:
+    import readline  # noqa: F401  Makes input() handle backspace after å, ä and ö
+except ImportError:
+    pass  # Not available on Windows, where it is not needed
+
 OUTPUT = Path(__file__).parent / "output"
 CV_FOLDER = Path(__file__).parent / "cv"  # Ignored by git
+
+
+def read_line(prompt: str) -> str:
+    """Ask for a line of text. Half letters, left by some terminals, are removed."""
+    return input(prompt).encode("utf-8", "ignore").decode("utf-8").strip()
 
 
 class JobHunter:
@@ -132,7 +142,7 @@ class JobHunter:
 
     def ask_for_numbers(self, highest: int) -> set[int]:
         while True:
-            text = input(
+            text = read_line(
                 "\nTryck Enter om allt stämmer, eller skriv numren på det som är fel "
                 "(till exempel 2, 5).\n> "
             )
@@ -162,10 +172,10 @@ class JobHunter:
         """Return the path and the text of the CV, both empty if there is none."""
         while True:
             try:
-                path = input(
+                path = read_line(
                     "Var ligger ditt CV? (till exempel cv/mitt_cv.pdf)"
                     "\nHar du inget CV? Tryck Enter, så gör vi ett tillsammans.\n> "
-                ).strip()
+                )
                 if not path:
                     return "", ""
                 return path, read_cv(path)
@@ -174,10 +184,10 @@ class JobHunter:
 
     def ask_for_documents(self, cv_path: str) -> dict[str, str]:
         while True:
-            folder = input(
+            folder = read_line(
                 "\nI vilken mapp ligger dina andra dokument, till exempel brev, diplom och betyg?"
                 "\n(till exempel cv, tryck Enter för att hoppa över)\n> "
-            ).strip()
+            )
             if not folder:
                 return {}
             try:
@@ -195,7 +205,7 @@ class JobHunter:
         """Ask until the answer is valid."""
         while True:
             try:
-                return question.parse(input(f"\n{question.text}\n> ").strip())
+                return question.parse(read_line(f"\n{question.text}\n> "))
             except ValueError as error:
                 print(error)
 
