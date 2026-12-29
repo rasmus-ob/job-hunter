@@ -5,6 +5,14 @@ from typing import Any
 import requests
 from dotenv import load_dotenv
 
+from applicant.background import (
+    BACKGROUND_QUESTIONS,
+    CONTACT_QUESTIONS,
+    JOB_DETAILS_QUESTION,
+    JOB_QUESTION,
+    build_cv_text,
+    save_cv_text,
+)
 from applicant.cv import CvError, read_cv, read_documents
 from applicant.find_answers import find_answers
 from applicant.questions import Question, all_questions
@@ -19,6 +27,7 @@ from writing.save import save_application
 from writing.write import write_application
 
 OUTPUT = Path(__file__).parent / "output"
+CV_FOLDER = Path(__file__).parent / "cv"  # Ignored by git
 
 
 class JobHunter:
@@ -84,6 +93,8 @@ class JobHunter:
     def create_profile(self, known_municipalities: list[str]) -> Profile:
         cv_path, cv_text = self.ask_for_cv()
         documents = self.ask_for_documents(cv_path)
+        if not cv_text:
+            cv_text = self.create_cv_text()
         questions = all_questions(known_municipalities)
 
         answers = self.answers_from_files(questions, cv_text, documents)
@@ -130,10 +141,33 @@ class JobHunter:
                 return {int(n) for n in numbers}
             print(f"Skriv bara nummer mellan 1 och {highest}.")
 
+    def create_cv_text(self) -> str:
+        """Ask about the student's background, for those who have no CV."""
+        print("\nDå gör vi ett CV tillsammans. Ju mer konkret du svarar, desto bättre blir det.")
+        answers = {question.field: self.ask(question) for question in CONTACT_QUESTIONS}
+
+        jobs = []
+        while job := self.ask(JOB_QUESTION):
+            jobs.append((job, self.ask(JOB_DETAILS_QUESTION)))
+
+        answers |= {question.field: self.ask(question) for question in BACKGROUND_QUESTIONS}
+        text = build_cv_text(answers, jobs)
+
+        path = save_cv_text(text, CV_FOLDER)
+        print(f"\nDina svar finns i {path}")
+        print("Ange den filen som ditt CV nästa gång, så slipper du svara igen.")
+        return text
+
     def ask_for_cv(self) -> tuple[str, str]:
+        """Return the path and the text of the CV, both empty if there is none."""
         while True:
             try:
-                path = input("Var ligger ditt CV? (till exempel cv/mitt_cv.pdf)\n> ").strip()
+                path = input(
+                    "Var ligger ditt CV? (till exempel cv/mitt_cv.pdf)"
+                    "\nHar du inget CV? Tryck Enter, så gör vi ett tillsammans.\n> "
+                ).strip()
+                if not path:
+                    return "", ""
                 return path, read_cv(path)
             except CvError as error:
                 print(error)
