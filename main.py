@@ -52,6 +52,7 @@ class JobHunter:
             print(f"\n{number}. {match.job.title} ({match.score}/100)")
             print(f"   {match.job.employer}, {match.job.municipality}")
             print(f"   {match.reason}")
+            print(f"   Från ditt CV: {match.cv_facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
