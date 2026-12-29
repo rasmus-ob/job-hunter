@@ -13,6 +13,7 @@ LICENSES = {
 @dataclass
 class Question:
     field: str  # The Profile field that the answer belongs to
+    label: str  # Short name, used when a found answer is shown
     text: str
     parse: Callable[[str], Any]  # Raises ValueError with a message for the user
 
@@ -61,10 +62,13 @@ def parse_job_types(answer: str) -> list[JobType]:
         "1": [JobType.SUMMER],
         "2": [JobType.EXTRA],
         "3": [JobType.SUMMER, JobType.EXTRA],
+        "sommarjobb": [JobType.SUMMER],
+        "extrajobb": [JobType.EXTRA],
+        "båda": [JobType.SUMMER, JobType.EXTRA],
     }
-    if answer not in answers:
+    if answer.lower() not in answers:
         raise ValueError("Svara 1, 2 eller 3.")
-    return answers[answer]
+    return answers[answer.lower()]
 
 
 def parse_licenses(answer: str) -> list[str]:
@@ -87,40 +91,91 @@ def parse_municipalities(answer: str, known: list[str]) -> list[str]:
     return chosen
 
 
-def required_questions(known_municipalities: list[str]) -> list[Question]:
-    """Return the questions that are always asked."""
+def all_questions(known_municipalities: list[str]) -> list[Question]:
+    """Return everything a search needs, in the order it is asked."""
     return [
         Question(
             "municipalities",
+            "Kommuner",
             "Vilka kommuner kan du jobba i? Skriv den du helst vill ha först, med komma emellan.",
             lambda answer: parse_municipalities(answer, known_municipalities),
         ),
         Question(
-            "job_types", "Vad söker du? 1 = sommarjobb, 2 = extrajobb, 3 = båda", parse_job_types
+            "job_types",
+            "Typ av jobb",
+            "Vad söker du? 1 = sommarjobb, 2 = extrajobb, 3 = båda",
+            parse_job_types,
         ),
-        Question("available_from", "Från vilket datum kan du jobba? (ÅÅÅÅ-MM-DD)", parse_date),
+        Question(
+            "available_from",
+            "Kan jobba från",
+            "Från vilket datum kan du jobba? (ÅÅÅÅ-MM-DD)",
+            parse_date,
+        ),
         Question(
             "available_to",
+            "Kan jobba till",
             "Till vilket datum? Tryck Enter om det inte finns något slut.",
             parse_optional_date,
         ),
-        Question("working_times", "Vilka dagar och tider kan du jobba?", parse_text),
+        Question(
+            "working_times",
+            "Dagar och tider",
+            "Vilka dagar och tider kan du jobba?",
+            parse_text,
+        ),
         Question(
             "hours_per_week",
+            "Timmar i veckan",
             "Hur många timmar i veckan? Tryck Enter om det inte spelar någon roll.",
             parse_hours,
         ),
-        Question("is_adult", "Har du fyllt 18? (ja/nej)", parse_yes_no),
-        Question("preferred_jobs", "Vilken typ av jobb vill du helst ha?", parse_text),
-        Question("unwanted_jobs", "Finns det något du inte vill eller kan jobba med?", parse_text),
+        Question(
+            "is_adult",
+            "Fyllt 18",
+            "Har du fyllt 18? (ja/nej)",
+            parse_yes_no,
+        ),
+        Question(
+            "preferred_jobs",
+            "Vill jobba med",
+            "Vilken typ av jobb vill du helst ha?",
+            parse_text,
+        ),
+        Question(
+            "unwanted_jobs",
+            "Vill inte jobba med",
+            "Finns det något du inte vill eller kan jobba med?",
+            parse_text,
+        ),
+        Question(
+            "driving_licenses",
+            "Körkort",
+            "Vilket körkort har du? Skriv inget om du saknar.",
+            parse_licenses,
+        ),
+        Question(
+            "has_car",
+            "Tillgång till bil",
+            "Har du tillgång till bil? (ja/nej)",
+            parse_yes_no,
+        ),
+        Question(
+            "studies",
+            "Studier",
+            "Vad pluggar du?",
+            parse_text,
+        ),
+        Question(
+            "graduation",
+            "Klar med studierna",
+            "När är du klar med studierna?",
+            parse_text,
+        ),
+        Question(
+            "languages",
+            "Språk",
+            "Vilka språk talar du? Skriv med komma emellan.",
+            parse_list,
+        ),
     ]
-
-
-# Asked only when the CV does not give the answer
-CV_QUESTIONS = [
-    Question("driving_licenses", "Vilket körkort har du? Skriv inget om du saknar.", parse_licenses),
-    Question("has_car", "Har du tillgång till bil? (ja/nej)", parse_yes_no),
-    Question("studies", "Vad pluggar du?", parse_text),
-    Question("graduation", "När är du klar med studierna?", parse_text),
-    Question("languages", "Vilka språk talar du? Skriv med komma emellan.", parse_list),
-]

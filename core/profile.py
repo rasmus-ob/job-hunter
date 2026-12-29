@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from enum import Enum
 
@@ -15,7 +15,7 @@ class Profile:
     # From the CV file
     cv_text: str
 
-    # Always asked
+    # Found in the student's files, or asked about
     municipalities: list[str]  # The first one is preferred
     job_types: list[JobType]
     available_from: date
@@ -25,15 +25,11 @@ class Profile:
     is_adult: bool
     preferred_jobs: str
     unwanted_jobs: str
+    driving_licenses: list[str]  # Empty list = has no license
+    has_car: bool
+    studies: str
+    graduation: str
+    languages: list[str]
 
-    # Asked only if the CV does not give the answer. None = not known yet
-    driving_licenses: list[str] | None = None  # Empty list = has no license
-    has_car: bool | None = None
-    studies: str | None = None
-    graduation: str | None = None
-    languages: list[str] | None = None
-
-    def missing_fields(self) -> list[str]:
-        """Return the names of the fields that still have to be asked about."""
-        optional = ["driving_licenses", "has_car", "studies", "graduation", "languages"]
-        return [name for name in optional if getattr(self, name) is None]
+    # Other documents, such as letters and diplomas: file name -> text
+    documents: dict[str, str] = field(default_factory=dict)

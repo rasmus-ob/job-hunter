@@ -5,8 +5,9 @@ from typing import Any
 import requests
 from dotenv import load_dotenv
 
-from applicant.cv import CvError, read_cv
-from applicant.questions import CV_QUESTIONS, Question, required_questions
+from applicant.cv import CvError, read_cv, read_documents
+from applicant.find_answers import find_answers
+from applicant.questions import Question, all_questions
 from core.ai import AiError
 from core.models.job import Job
 from core.profile import Profile
@@ -57,7 +58,7 @@ class JobHunter:
             print(f"\n{number}. {match.job.title} ({match.score}/100)")
             print(f"   {match.job.employer}, {match.job.municipality}")
             print(f"   {match.reason}")
-            print(f"   Från ditt CV: {match.cv_facts or 'inget som är relevant för jobbet'}")
+            print(f"   Från dina dokument: {match.facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
 
         self.write_applications([match.job for match in matches], profile)
@@ -81,26 +82,80 @@ class JobHunter:
             print("Läs igenom dem och rätta det som inte stämmer innan du skickar dem.")
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
-        cv_text = self.ask_for_cv()
-        answers = {
-            question.field: self.ask(question)
-            for question in required_questions(known_municipalities)
+        cv_path, cv_text = self.ask_for_cv()
+        documents = self.ask_for_documents(cv_path)
+        questions = all_questions(known_municipalities)
+
+        answers = self.answers_from_files(questions, cv_text, documents)
+        for question in questions:
+            if question.field not in answers:
+                answers[question.field] = self.ask(question)
+
+        return Profile(cv_text=cv_text, documents=documents, **answers)
+
+    def answers_from_files(
+        self, questions: list[Question], cv_text: str, documents: dict[str, str]
+    ) -> dict[str, Any]:
+        """Return the answers found in the files, except those the user says are wrong."""
+        print("\nLäser igenom dina filer...")
+        try:
+            found = find_answers(questions, cv_text, documents, date.today())
+        except AiError as error:
+            print(f"{error}\nDu får svara på alla frågor själv.")
+            return {}
+
+        if not found:
+            print("Hittade inga svar i filerna.")
+            return {}
+
+        print("Det här hittade jag:")
+        for number, answer in enumerate(found, start=1):
+            print(f"{number}. {answer.question.label}: {answer.text} ({answer.source})")
+
+        wrong = self.ask_for_numbers(len(found))
+        return {
+            answer.question.field: answer.value
+            for number, answer in enumerate(found, start=1)
+            if number not in wrong
         }
-        profile = Profile(cv_text=cv_text, **answers)
 
-        missing = profile.missing_fields()
-        for question in CV_QUESTIONS:
-            if question.field in missing:
-                setattr(profile, question.field, self.ask(question))
+    def ask_for_numbers(self, highest: int) -> set[int]:
+        while True:
+            text = input(
+                "\nTryck Enter om allt stämmer, eller skriv numren på det som är fel "
+                "(till exempel 2, 5).\n> "
+            )
+            numbers = text.replace(",", " ").split()
+            if all(n.isdecimal() and 1 <= int(n) <= highest for n in numbers):
+                return {int(n) for n in numbers}
+            print(f"Skriv bara nummer mellan 1 och {highest}.")
 
-        return profile
-
-    def ask_for_cv(self) -> str:
+    def ask_for_cv(self) -> tuple[str, str]:
         while True:
             try:
-                return read_cv(input("Var ligger ditt CV? (till exempel cv/mitt_cv.pdf)\n> ").strip())
+                path = input("Var ligger ditt CV? (till exempel cv/mitt_cv.pdf)\n> ").strip()
+                return path, read_cv(path)
             except CvError as error:
                 print(error)
+
+    def ask_for_documents(self, cv_path: str) -> dict[str, str]:
+        while True:
+            folder = input(
+                "\nI vilken mapp ligger dina andra dokument, till exempel brev, diplom och betyg?"
+                "\n(till exempel cv, tryck Enter för att hoppa över)\n> "
+            ).strip()
+            if not folder:
+                return {}
+            try:
+                documents, skipped = read_documents(folder, cv_path)
+            except CvError as error:
+                print(error)
+                continue
+
+            print(f"Läste {len(documents)} dokument: {', '.join(documents) or 'inga'}")
+            for name, reason in skipped.items():
+                print(f"Hoppade över {name}: {reason}")
+            return documents
 
     def ask(self, question: Question) -> Any:
         """Ask until the answer is valid."""
