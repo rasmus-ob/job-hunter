@@ -1,4 +1,6 @@
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 from core.models.job import Job
 
@@ -7,6 +9,12 @@ class JobSearcher:
     BASE_URL = "https://jobsearch.api.jobtechdev.se"
     PAGE_SIZE = 100
     MAX_OFFSET = 2000  # The API rejects higher values
+
+    def __init__(self):
+        # Try again after short network problems, waiting a little longer each time
+        retry = Retry(total=3, backoff_factor=1, status_forcelist=[502, 503, 504])
+        self.session = requests.Session()
+        self.session.mount("https://", HTTPAdapter(max_retries=retry))
 
     def search_jobs(
         self, municipalities: list[str], employment_types: list[str], query: str = ""
@@ -33,10 +41,10 @@ class JobSearcher:
         jobs: list[Job] = []
 
         for offset in range(0, self.MAX_OFFSET + 1, self.PAGE_SIZE):
-            response = requests.get(
+            response = self.session.get(
                 f"{self.BASE_URL}/search",
                 params={**params, "limit": self.PAGE_SIZE, "offset": offset},
-                timeout=20,
+                timeout=(5, 20),  # Seconds to connect, and to wait for an answer
             )
             response.raise_for_status()
             hits = response.json().get("hits", [])
