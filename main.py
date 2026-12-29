@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from pathlib import Path
 from typing import Any
 
 import requests
@@ -7,11 +8,16 @@ from dotenv import load_dotenv
 from applicant.cv import CvError, read_cv
 from applicant.questions import CV_QUESTIONS, Question, required_questions
 from core.ai import AiError
+from core.models.job import Job
 from core.profile import Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
 from matching.match import filter_jobs
 from matching.rank import pick_best_jobs
+from writing.save import save_application
+from writing.write import write_application
+
+OUTPUT = Path(__file__).parent / "output"
 
 
 class JobHunter:
@@ -45,6 +51,7 @@ class JobHunter:
 
         if not matches:
             print("Inget jobb passade tillräckligt bra.")
+            return
 
         for number, match in enumerate(matches, start=1):
             print(f"\n{number}. {match.job.title} ({match.score}/100)")
@@ -52,6 +59,26 @@ class JobHunter:
             print(f"   {match.reason}")
             print(f"   Från ditt CV: {match.cv_facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
+
+        self.write_applications([match.job for match in matches], profile)
+
+    def write_applications(self, jobs: list[Job], profile: Profile) -> None:
+        # A new folder every time, so that earlier applications are never overwritten
+        folder = OUTPUT / datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        saved = 0
+
+        print()
+        for number, job in enumerate(jobs, start=1):
+            print(f"Skriver ansökan {number} av {len(jobs)}: {job.title}")
+            try:
+                save_application(write_application(job, profile), folder)
+                saved += 1
+            except AiError as error:
+                print(f"   Det gick inte: {error}")
+
+        if saved:
+            print(f"\n{saved} ansökningar finns i {folder}")
+            print("Läs igenom dem och rätta det som inte stämmer innan du skickar dem.")
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
         cv_text = self.ask_for_cv()
