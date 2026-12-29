@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+from writing.cv_file import cv_to_pdf, cv_to_text
 from writing.write import Application
 
 
@@ -21,11 +22,13 @@ def save_application(application: Application, folder: Path) -> Path:
         ("Ansök via e-post", job.application_email),
     ]
     files = {
-        "cv.txt": application.cv,
+        "cv.txt": cv_to_text(application.cv),
         "brev.txt": application.letter,
         "annons.txt": "\n".join(f"{label}: {value}" for label, value in details if value),
     }
     for name, text in files.items():
         (target / name).write_text(text + "\n", encoding="utf-8")
+
+    cv_to_pdf(application.cv, target / "cv.pdf")
 
     return target
