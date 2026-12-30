@@ -62,12 +62,20 @@ class JobHunter:
 
         print(f"Hittade {len(jobs)} jobb, {len(suitable)} är kvar efter bortsorteringen.")
 
-        print("AI:n väljer de bästa jobben. Det kan ta någon minut...")
+        print("Claude läser och bedömer varje annons. Det kan ta några minuter.")
         try:
-            matches = pick_best_jobs(suitable, profile)
+            matches, failed = pick_best_jobs(
+                suitable,
+                profile,
+                lambda done: print(f"\r{done} av {len(suitable)} klara", end="", flush=True),
+            )
         except AiError as error:
             print(error)
             return
+
+        print()
+        if failed:
+            print(f"{failed} jobb kunde inte bedömas och är inte med.")
 
         if not matches:
             print("Inget jobb passade tillräckligt bra.")
@@ -77,6 +85,8 @@ class JobHunter:
             print(f"\n{number}. {match.job.title} ({match.score}/100)")
             print(f"   {match.job.employer}, {match.job.municipality}")
             print(f"   {match.reason}")
+            for requirement in match.unclear:
+                print(f"   Kolla själv: {requirement.text}")
             print(f"   Från dina dokument: {match.facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
 
