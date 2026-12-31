@@ -21,7 +21,7 @@ from core.profile import Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
 from matching.match import filter_jobs
-from matching.rank import Match, pick_best_jobs
+from matching.rank import Match, find_good_jobs
 from writing.save import save_application
 from writing.write import write_application
 
@@ -63,7 +63,7 @@ class JobHunter:
 
         print("Claude läser och bedömer varje annons. Det kan ta några minuter.")
         try:
-            matches, failed = pick_best_jobs(
+            matches, failed = find_good_jobs(
                 suitable,
                 profile,
                 lambda done: print(f"\r{done} av {len(suitable)} klara", end="", flush=True),
@@ -80,6 +80,7 @@ class JobHunter:
             print("Inget jobb passade tillräckligt bra.")
             return
 
+        print(f"{len(matches)} jobb är värda att söka, de bästa först.")
         for number, match in enumerate(matches, start=1):
             print(f"\n{number}. {match.job.title} ({match.score}/100)")
             print(f"   {match.job.employer}, {match.job.municipality}")
@@ -92,7 +93,15 @@ class JobHunter:
             print(f"   Från dina dokument: {match.facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
 
-        self.write_applications(matches, profile)
+        chosen = self.ask_for_numbers(
+            "Vilka jobb vill du söka? Skriv numren (till exempel 1, 3) eller alla. "
+            "Tryck Enter för inga.",
+            len(matches),
+        )
+        if not chosen:
+            print("Inga ansökningar skrevs.")
+            return
+        self.write_applications([matches[number - 1] for number in sorted(chosen)], profile)
 
     def write_applications(self, matches: list[Match], profile: Profile) -> None:
         # A new folder every time, so that earlier applications are never overwritten
@@ -109,7 +118,7 @@ class JobHunter:
                 print(f"   Det gick inte: {error}")
 
         if saved:
-            print(f"\n{saved} ansökningar finns i {folder}")
+            print(f"\n{saved} av {len(matches)} ansökningar finns i {folder}")
             print("Läs igenom dem och rätta det som inte stämmer innan du skickar dem.")
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
@@ -145,19 +154,23 @@ class JobHunter:
         for number, answer in enumerate(found, start=1):
             print(f"{number}. {answer.question.label}: {answer.text} ({answer.source})")
 
-        wrong = self.ask_for_numbers(len(found))
+        wrong = self.ask_for_numbers(
+            "Tryck Enter om allt stämmer, eller skriv numren på det som är fel "
+            "(till exempel 2, 5).",
+            len(found),
+        )
         return {
             answer.question.field: answer.value
             for number, answer in enumerate(found, start=1)
             if number not in wrong
         }
 
-    def ask_for_numbers(self, highest: int) -> set[int]:
+    def ask_for_numbers(self, prompt: str, highest: int) -> set[int]:
+        """Ask for numbers in a list. An empty answer gives none, and "alla" gives all."""
         while True:
-            text = read_line(
-                "\nTryck Enter om allt stämmer, eller skriv numren på det som är fel "
-                "(till exempel 2, 5).\n> "
-            )
+            text = read_line(f"\n{prompt}\n> ")
+            if text.lower() == "alla":
+                return set(range(1, highest + 1))
             numbers = text.replace(",", " ").split()
             if all(n.isdecimal() and 1 <= int(n) <= highest for n in numbers):
                 return {int(n) for n in numbers}

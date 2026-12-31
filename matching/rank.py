@@ -8,7 +8,6 @@ from core.models.job import Job
 from core.privacy import clean_documents, remove_contact_details
 from core.profile import Profile
 
-MAX_RESULTS = 5
 MIN_SCORE = 40  # Worse jobs are not shown
 BATCH_SIZE = 10  # Ads per question to the AI. Fewer gives more careful answers but costs more
 WORKERS = 8  # Questions sent at the same time
@@ -110,14 +109,14 @@ class Match:
         return self.possible and self.score >= MIN_SCORE
 
 
-def pick_best_jobs(
+def find_good_jobs(
     jobs: list[Job], profile: Profile, on_progress: Callable[[int], None] = lambda done: None
 ) -> tuple[list[Match], int]:
-    """Return the jobs that fit best, and how many jobs the AI failed to judge."""
+    """Return the jobs worth applying for, best first, and how many the AI failed to judge."""
     matches = judge_jobs(jobs, profile, on_progress)
     good = [match for match in matches if match.recommended]
     good.sort(key=lambda match: match.score, reverse=True)
-    return good[:MAX_RESULTS], len(jobs) - len(matches)
+    return good, len(jobs) - len(matches)
 
 
 def judge_jobs(

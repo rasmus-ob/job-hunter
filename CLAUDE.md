@@ -1,6 +1,6 @@
 # Job Hunter
 
-Terminalprogram i Python som hjälper studenter att söka sommarjobb och extrajobb. Programmet läser ett CV, ställer några frågor, hämtar annonser från Arbetsförmedlingen, väljer de fem som passar bäst och skriver ett enkelt CV och brev till varje jobb. Studenten skickar själv ansökan.
+Terminalprogram i Python som hjälper studenter att söka sommarjobb och extrajobb. Programmet läser ett CV, ställer några frågor, hämtar annonser från Arbetsförmedlingen, visar alla som är värda att söka och skriver ett enkelt CV och brev till dem som studenten väljer. Studenten skickar själv ansökan.
 
 Målet nu är en demo som går att visa upp. Automatiskt flöde är viktigare än snygga CV:n.
 
@@ -76,7 +76,7 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 2. Claude letar efter svar på frågorna i `questions.py`. Studenten får rätta det som hittades, och resten ställs som frågor.
 3. Hämta annonser och sortera bort med vanlig kod: utgånget datum, fel ort, körkort som saknas.
 4. Claude läser och bedömer varje annons som är kvar.
-5. De fem bästa visas, och ett CV och brev skrivs till varje.
+5. Alla jobb över `MIN_SCORE` visas, de bästa först. Studenten väljer vilka som får CV och brev.
 
 ## AI
 
@@ -104,7 +104,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 
 1. BYGGT, väntar på markeringar: Mät: cirka 30 sparade annonser och en påhittad student, där Rasmus har markerat vilka jobb som passar. Ett kommando visar hur ofta Claude håller med: `python -m evaluation.measure`. Kör det före och efter varje ändring av matchningen.
 2. KLART: Bedöm varje jobb för sig.
-3. Visa alla bra jobb i stället för fem. Studenten väljer vilka som får CV och brev.
+3. KLART: Visa alla bra jobb i stället för fem. Studenten väljer vilka som får CV och brev.
 4. Sök bredare, även deltid och vikariat.
 
 **Sparad profil**
