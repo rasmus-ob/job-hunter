@@ -56,15 +56,16 @@ job-hunter/
 
 | Parameter | Värde |
 | --- | --- |
-| `employment-type` | `Jh8f_q9J_pbJ` = sommarjobb, `1paU_aCR_nGn` = behovsanställning (extrajobb) |
+| `employment-type` | `Jh8f_q9J_pbJ` = sommarjobb, `EBhX_Qm2_8eX` = säsong, `1paU_aCR_nGn` = behovsanställning (extrajobb), `sTu5_NBQ_udq` = tidsbegränsad, `gro4_cWF_6D7` = vikariat (används sällan) |
+| `worktime-extent` | `947z_JGS_Uk2` = deltid, oavsett anställningstyp |
 | `experience` | `false` = bara jobb utan krav på erfarenhet |
 | `municipality` | kommunens kod från JobTech Taxonomy, inte kommunens namn |
 | `limit`, `offset` | högst 100 och 2000 |
 | `sort` | `pubdate-desc` |
 
-Gör en sökning per jobbtyp och slå ihop svaren på `id`. Sök bara när användaren ber om det. API:et är inte till för att ladda ner alla annonser.
+Sökningen för varje `JobType` finns i `SEARCHES` i `job_searcher.py`. Gör en sökning per jobbtyp och slå ihop svaren på `id`. Sök bara när användaren ber om det. API:et är inte till för att ladda ner alla annonser.
 
-**Hämtas redan:** id, titel (`headline`), arbetsgivare, beskrivning, kommun, region, anställningstyp, arbetstid, sista ansökningsdag, `webpage_url`, e-post och länk från `application_details`, `experience_required`, `driving_license_required`, `must_have` och `nice_to_have`.
+**Hämtas redan:** id, titel (`headline`), arbetsgivare, beskrivning, kommun, region, anställningstyp, arbetstid, varaktighet, sista ansökningsdag, `webpage_url`, e-post och länk från `application_details`, `experience_required`, `driving_license_required`, `must_have` och `nice_to_have`.
 
 `experience_required` och `driving_license_required` är `None` när annonsen inte anger något. Det betyder okänt, inte att kravet saknas.
 
@@ -105,7 +106,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 1. BYGGT, väntar på markeringar: Mät: cirka 30 sparade annonser och en påhittad student, där Rasmus har markerat vilka jobb som passar. Ett kommando visar hur ofta Claude håller med: `python -m evaluation.measure`. Kör det före och efter varje ändring av matchningen.
 2. KLART: Bedöm varje jobb för sig.
 3. KLART: Visa alla bra jobb i stället för fem. Studenten väljer vilka som får CV och brev.
-4. Sök bredare, även deltid och vikariat.
+4. KLART: Sök bredare, även deltid och vikariat.
 
 **Sparad profil**
 

@@ -62,17 +62,17 @@ def parse_hours(answer: str) -> int | None:
 
 
 def parse_job_types(answer: str) -> list[JobType]:
-    answers = {
-        "1": [JobType.SUMMER],
-        "2": [JobType.EXTRA],
-        "3": [JobType.SUMMER, JobType.EXTRA],
-        "sommarjobb": [JobType.SUMMER],
-        "extrajobb": [JobType.EXTRA],
-        "båda": [JobType.SUMMER, JobType.EXTRA],
-    }
-    if answer.lower() not in answers:
-        raise ValueError("Svara 1, 2 eller 3.")
-    return answers[answer.lower()]
+    if answer.lower() == "alla":
+        return list(JobType)
+
+    choices = {str(number): job_type for number, job_type in enumerate(JobType, start=1)}
+    choices |= {job_type.value: job_type for job_type in JobType}
+    chosen = []
+    for item in parse_list(answer.lower()):
+        if item not in choices:
+            raise ValueError(f"Skriv nummer mellan 1 och {len(JobType)}, till exempel 1, 2.")
+        chosen.append(choices[item])
+    return list(dict.fromkeys(chosen))
 
 
 def parse_licenses(answer: str) -> list[str]:
@@ -107,7 +107,11 @@ def all_questions(known_municipalities: list[str]) -> list[Question]:
         Question(
             "job_types",
             "Typ av jobb",
-            "Vad söker du? 1 = sommarjobb, 2 = extrajobb, 3 = båda",
+            "Vad söker du? Skriv ett eller flera nummer, till exempel 1, 2, eller alla."
+            "\n1 = sommarjobb och säsongsjobb"
+            "\n2 = extrajobb vid behov"
+            "\n3 = deltid"
+            "\n4 = vikariat och andra tidsbegränsade jobb",
             parse_job_types,
         ),
         Question(

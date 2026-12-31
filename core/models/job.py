@@ -40,6 +40,7 @@ class Job:
     region: str
     employment_type: str
     working_hours_type: str
+    duration: str  # For example "Tills vidare"
     application_deadline: str
     webpage_url: str
     application_email: str
@@ -72,6 +73,7 @@ class Job:
             region=workplace.get("region") or "",
             employment_type=(payload.get("employment_type") or {}).get("label") or "",
             working_hours_type=(payload.get("working_hours_type") or {}).get("label") or "",
+            duration=(payload.get("duration") or {}).get("label") or "",
             application_deadline=payload.get("application_deadline") or "",
             webpage_url=payload.get("webpage_url") or "",
             application_email=application.get("email") or "",

@@ -51,7 +51,7 @@ class JobHunter:
             print("\nSöker jobb...")
             jobs = self.job_searcher.search_jobs(
                 [municipalities[name] for name in profile.municipalities],
-                [job_type.value for job_type in profile.job_types],
+                profile.job_types,
             )
         except requests.RequestException as error:
             print(f"Kunde inte hämta från Arbetsförmedlingen: {error}")

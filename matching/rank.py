@@ -48,6 +48,7 @@ Betygen är 0-4, där 0 är inte alls, 2 är delvis och 4 är mycket väl:
 - experience: hur mycket nytta studenten har av sin utbildning, sina kunskaper och det studenten
   har gjort. Ett jobb som vem som helst kan lära sig får minst 2.
 - times: hur väl datum och arbetstider stämmer. Ge 2 om annonsen inte säger något om det.
+  Ge högst 1 till ett heltidsjobb under terminen om studenten pluggar då.
 - priorities: hur väl jobbet stämmer med det som är viktigast för studenten (priorities), är ett
   steg mot drömjobbet (dream_job) och liknar det som studenten har tyckt om (likes_and_dislikes).
   Ge 2 om studenten eller annonsen inte säger något om det.
@@ -223,6 +224,7 @@ def describe_student(profile: Profile) -> dict:
     return {
         "cv": remove_contact_details(profile.cv_text),
         "documents": clean_documents(profile.documents),
+        "job_types": [job_type.value for job_type in profile.job_types],
         "available_from": profile.available_from.isoformat(),
         "available_to": profile.available_to.isoformat() if profile.available_to else None,
         "working_times": profile.working_times,
@@ -250,6 +252,7 @@ def describe_job(job: Job) -> dict:
         "municipalities": job.municipalities,
         "employment_type": job.employment_type,
         "working_hours": job.working_hours_type,
+        "duration": job.duration,
         "experience_required": job.experience_required,
         "must_have": asdict(job.must_have),
         "description": job.description,

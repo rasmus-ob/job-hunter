@@ -4,10 +4,12 @@ from enum import Enum
 
 
 class JobType(Enum):
-    """Employment types, with their codes from JobTech Taxonomy."""
+    """What the student is looking for."""
 
-    SUMMER = "Jh8f_q9J_pbJ"
-    EXTRA = "1paU_aCR_nGn"
+    SUMMER = "sommarjobb"
+    EXTRA = "extrajobb"
+    PART_TIME = "deltid"
+    TEMPORARY = "vikariat"
 
 
 @dataclass

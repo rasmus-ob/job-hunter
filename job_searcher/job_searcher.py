@@ -3,6 +3,19 @@ from requests.adapters import HTTPAdapter
 from urllib3.util import Retry
 
 from core.models.job import Job
+from core.profile import JobType
+
+# How to find each kind of job. The codes come from JobTech Taxonomy
+SEARCHES = {
+    # Summer jobs and seasonal jobs
+    JobType.SUMMER: {"employment-type": ["Jh8f_q9J_pbJ", "EBhX_Qm2_8eX"]},
+    # When needed
+    JobType.EXTRA: {"employment-type": ["1paU_aCR_nGn"]},
+    # Part time, no matter the type of employment
+    JobType.PART_TIME: {"worktime-extent": ["947z_JGS_Uk2"]},
+    # Few ads use the type for substitutes. Most say that the job is for a limited time
+    JobType.TEMPORARY: {"employment-type": ["gro4_cWF_6D7", "sTu5_NBQ_udq"]},
+}
 
 
 class JobSearcher:
@@ -17,15 +30,15 @@ class JobSearcher:
         self.session.mount("https://", HTTPAdapter(max_retries=retry))
 
     def search_jobs(
-        self, municipalities: list[str], employment_types: list[str], query: str = ""
+        self, municipalities: list[str], job_types: list[JobType], query: str = ""
     ) -> list[Job]:
-        """Search once per employment type and merge the results by job id."""
+        """Search once per job type and merge the results by job id."""
         jobs: dict[str, Job] = {}
 
-        for employment_type in employment_types:
+        for job_type in job_types:
             params = {
                 "municipality": municipalities,
-                "employment-type": employment_type,
+                **SEARCHES[job_type],
                 "sort": "pubdate-desc",
             }
             if query:

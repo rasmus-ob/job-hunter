@@ -14,7 +14,8 @@ du letar efter svar på frågorna i questions, så att studenten slipper svara p
 - Ta bara med en fråga om svaret står tydligt i texten. Gissa aldrig och dra inga egna slutsatser.
   Utelämna frågan om du är osäker, så får studenten svara själv.
 - answer är svaret i den form som frågan ber om, som studenten själv skulle skriva det.
-  Datum skrivs ÅÅÅÅ-MM-DD. För job_types: sommarjobb, extrajobb eller båda.
+  Datum skrivs ÅÅÅÅ-MM-DD. För job_types: ett eller flera av orden sommarjobb,
+  extrajobb, deltid och vikariat, med komma emellan.
 - source är filen där svaret står. CV:t heter "CV".
 - Var studenten bor, har pluggat eller har jobbat säger inte var studenten vill jobba.
 - Tidigare jobb säger inte vad studenten vill jobba med.
