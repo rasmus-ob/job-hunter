@@ -37,6 +37,10 @@ Python, SQL, HTML, Git, Windows, Excel
     is_adult=True,
     preferred_jobs="Helst IT och support. Annars butik, lager, kontor eller café.",
     unwanted_jobs="Telefonförsäljning, dörrförsäljning och vård",
+    priorities="Att lära mig något som jag har nytta av i IT-branschen, och tider som går ihop med "
+    "studierna",
+    dream_job="Systemutvecklare",
+    likes_and_dislikes="Gillade att hjälpa kunder och lära upp nya. Tyckte inte om att jobba ensam.",
     driving_licenses=["B"],
     has_car=False,
     studies="Systemvetenskap",

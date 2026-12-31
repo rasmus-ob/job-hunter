@@ -9,14 +9,16 @@ from core.privacy import clean_documents, remove_contact_details
 from core.profile import Profile
 
 MAX_RESULTS = 5
-MIN_SCORE = 50  # Worse jobs are not shown
+MIN_SCORE = 40  # Worse jobs are not shown
 BATCH_SIZE = 10  # Ads per question to the AI. Fewer gives more careful answers but costs more
 WORKERS = 8  # Questions sent at the same time
 
 # How much each rating counts. The sum is 1
-WEIGHTS = {"wishes": 0.5, "experience": 0.3, "times": 0.2}
+WEIGHTS = {"wishes": 0.4, "experience": 0.2, "times": 0.2, "priorities": 0.2}
 RATINGS = [0, 1, 2, 3, 4]
-UNCLEAR_PENALTY = 5  # Points lost per requirement that the student has to check
+
+# Points lost per requirement. A job usually stays when one or two are missing, but not three
+PENALTIES = {"yes": 0, "partly": 5, "unclear": 5, "no": 15}
 MAX_UNCLEAR_PENALTY = 15
 
 INSTRUCTIONS = """\
@@ -29,17 +31,27 @@ erfarenhet, språk, ålder eller körkort.
   egenskaper som "noggrann" och "social".
 - requirement är kravet med några få ord på svenska.
 - quote är stället i annonsen där kravet står, kopierat ordagrant och så kort som möjligt.
-- met är yes om uppgifterna visar att studenten uppfyller kravet, no om de visar att studenten
-  inte gör det, och unclear om det inte går att avgöra. Kräver annonsen en utbildning,
-  legitimation eller yrkeserfarenhet som inte finns i uppgifterna är svaret no.
+- met är yes om studenten uppfyller kravet, partly om studenten har en del av det eller något
+  liknande, no om det saknas helt och unclear om det inte går att avgöra. Kräver annonsen en
+  utbildning, legitimation eller yrkeserfarenhet som inte finns i uppgifterna är svaret no.
+- legal är true bara om det är olagligt att göra jobbet utan kravet, till exempel legitimation
+  för läkare och sjuksköterska, körkort för chaufför, förordnande som ordningsvakt eller en
+  åldersgräns i lag. Erfarenhet, examen, kurser och kunskaper som arbetsgivaren vill ha är false.
 - experience_required är ofta ifyllt av misstag. Lita på beskrivningen.
 
+unwanted: true om jobbet är något som studenten inte vill eller kan jobba med (unwanted_jobs),
+även om annonsen kallar det något annat. Ett vårdjobb är till exempel fortfarande vård när det
+heter omsorg eller assistans. Annars false.
+
 Betygen är 0-4, där 0 är inte alls, 2 är delvis och 4 är mycket väl:
-- wishes: hur väl jobbet stämmer med vad studenten vill jobba med (preferred_jobs). Ge 0 om det
-  är något studenten inte vill jobba med (unwanted_jobs).
+- wishes: hur väl jobbet stämmer med vad studenten vill jobba med (preferred_jobs). Ge 1 om
+  studenten varken har bett om eller sagt nej till sådana jobb.
 - experience: hur mycket nytta studenten har av sin utbildning, sina kunskaper och det studenten
   har gjort. Ett jobb som vem som helst kan lära sig får minst 2.
 - times: hur väl datum och arbetstider stämmer. Ge 2 om annonsen inte säger något om det.
+- priorities: hur väl jobbet stämmer med det som är viktigast för studenten (priorities), är ett
+  steg mot drömjobbet (dream_job) och liknar det som studenten har tyckt om (likes_and_dislikes).
+  Ge 2 om studenten eller annonsen inte säger något om det.
 
 facts: det i CV:t och dokumenten som talar för jobbet, kort och på svenska. Skriv filnamnet inom
 parentes efter det som kommer från ett dokument. Tom text om inget är relevant.
@@ -57,12 +69,14 @@ studenten som "du".
 class Requirement:
     text: str
     quote: str  # Where the ad says so
-    met: str  # "yes", "no" or "unclear"
+    met: str  # One of the keys in PENALTIES
+    legal: bool  # Against the law to do the job without it
 
 
 @dataclass
 class Match:
     job: Job
+    unwanted: bool  # Something the student does not want to work with
     ratings: dict[str, int]  # One rating for each key in WEIGHTS
     requirements: list[Requirement]
     reason: str
@@ -73,15 +87,22 @@ class Match:
         return [item for item in self.requirements if item.met == "unclear"]
 
     @property
+    def gaps(self) -> list[Requirement]:
+        """What the employer asks for that the student lacks, completely or partly."""
+        return [item for item in self.requirements if item.met in ("no", "partly")]
+
+    @property
     def possible(self) -> bool:
-        """False if a requirement is not met or the student does not want the job."""
-        return self.ratings["wishes"] > 0 and all(item.met != "no" for item in self.requirements)
+        """False if the student does not want the job or is not allowed to do it by law."""
+        forbidden = any(item.legal and item.met == "no" for item in self.requirements)
+        return not self.unwanted and not forbidden
 
     @property
     def score(self) -> int:
         """0-100, calculated here so that the same ratings always give the same score."""
         rating = sum(weight * self.ratings[name] for name, weight in WEIGHTS.items())
-        penalty = min(len(self.unclear) * UNCLEAR_PENALTY, MAX_UNCLEAR_PENALTY)
+        penalty = sum(PENALTIES[item.met] for item in self.gaps)
+        penalty += min(len(self.unclear) * PENALTIES["unclear"], MAX_UNCLEAR_PENALTY)
         return max(round(rating / max(RATINGS) * 100) - penalty, 0)
 
     @property
@@ -139,9 +160,10 @@ def judge_batch(jobs: list[Job], student: dict) -> list[Match]:
         job = jobs_by_id[item["id"]]
         matches[job.id] = Match(
             job=job,
+            unwanted=item["unwanted"],
             ratings={name: item[name] for name in WEIGHTS},
             requirements=[
-                check_quote(Requirement(r["requirement"], r["quote"], r["met"]), job)
+                check_quote(Requirement(r["requirement"], r["quote"], r["met"], r["legal"]), job)
                 for r in item["requirements"]
             ],
             reason=item["reason"],
@@ -151,7 +173,7 @@ def judge_batch(jobs: list[Job], student: dict) -> list[Match]:
 
 
 def check_quote(requirement: Requirement, job: Job) -> Requirement:
-    """Never reject a job for a requirement that the ad does not contain."""
+    """Do not count a requirement as missing if the ad does not contain it."""
     ad = _simplify(json.dumps(describe_job(job), ensure_ascii=False).replace("\\n", " "))
     quote = _simplify(requirement.quote)
     if requirement.met == "no" and (not quote or quote not in ad):
@@ -173,11 +195,15 @@ def answer_schema(job_ids: list[str]) -> dict:
     text = {"type": "string"}
     rating = {"type": "integer", "enum": RATINGS}
     requirement = _object(
-        requirement=text, quote=text, met={"type": "string", "enum": ["yes", "no", "unclear"]}
+        requirement=text,
+        quote=text,
+        met={"type": "string", "enum": list(PENALTIES)},
+        legal={"type": "boolean"},
     )
     job = _object(
         id={"type": "string", "enum": job_ids},
         requirements={"type": "array", "items": requirement},
+        unwanted={"type": "boolean"},
         facts=text,
         **{name: rating for name in WEIGHTS},
         reason=text,
@@ -206,6 +232,9 @@ def describe_student(profile: Profile) -> dict:
         "preferred_municipality": profile.municipalities[0],
         "preferred_jobs": profile.preferred_jobs,
         "unwanted_jobs": profile.unwanted_jobs,
+        "priorities": profile.priorities,
+        "dream_job": profile.dream_job,
+        "likes_and_dislikes": profile.likes_and_dislikes,
         "driving_licenses": profile.driving_licenses,
         "has_car": profile.has_car,
         "studies": profile.studies,

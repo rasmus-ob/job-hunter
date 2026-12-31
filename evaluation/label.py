@@ -12,7 +12,11 @@ def main() -> None:
 
     print(f"STUDENTEN\n{STUDENT.cv_text}")
     print(f"Vill ha: {STUDENT.preferred_jobs}\nVill inte ha: {STUDENT.unwanted_jobs}")
+    print(f"Viktigast: {STUDENT.priorities}\nDrömjobb: {STUDENT.dream_job}")
+    print(f"Tidigare jobb: {STUDENT.likes_and_dislikes}")
     print(f"Kan jobba: {STUDENT.working_times}\nHar B-körkort men ingen bil.")
+    print("\nVar optimistisk: säg ja även om ett eller två krav saknas, så länge lagen inte stoppar")
+    print("studenten, till exempel krav på legitimation, och studenten inte har sagt nej till jobbet.")
 
     left = [job for job in jobs if job.id not in answers]
     for number, job in enumerate(left, start=len(jobs) - len(left) + 1):

@@ -37,9 +37,11 @@ def show(heading: str, matches: list[Match]) -> None:
     for match in sorted(matches, key=lambda match: match.score, reverse=True):
         ratings = ", ".join(f"{name} {rating}" for name, rating in match.ratings.items())
         print(f"\n- {match.job.title} ({match.score}/100: {ratings})\n  {match.reason}")
+        if match.unwanted:
+            print("  Något som studenten inte vill jobba med")
         for requirement in match.requirements:
             if requirement.met != "yes":
-                print(f"  Krav: {requirement.text} ({requirement.met}) \"{requirement.quote}\"")
+                print(f"  Krav: {requirement.text} ({requirement.met}{", lagkrav" if requirement.legal else ""}) \"{requirement.quote}\"")
 
 
 if __name__ == "__main__":

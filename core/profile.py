@@ -25,6 +25,9 @@ class Profile:
     is_adult: bool
     preferred_jobs: str
     unwanted_jobs: str
+    priorities: str  # What matters most in a job. This and the next two may be empty
+    dream_job: str
+    likes_and_dislikes: str  # From earlier jobs
     driving_licenses: list[str]  # Empty list = has no license
     has_car: bool
     studies: str

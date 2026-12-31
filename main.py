@@ -17,12 +17,11 @@ from applicant.cv import CvError, read_cv, read_documents
 from applicant.find_answers import find_answers
 from applicant.questions import Question, all_questions
 from core.ai import AiError
-from core.models.job import Job
 from core.profile import Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
 from matching.match import filter_jobs
-from matching.rank import pick_best_jobs
+from matching.rank import Match, pick_best_jobs
 from writing.save import save_application
 from writing.write import write_application
 
@@ -85,23 +84,26 @@ class JobHunter:
             print(f"\n{number}. {match.job.title} ({match.score}/100)")
             print(f"   {match.job.employer}, {match.job.municipality}")
             print(f"   {match.reason}")
+            for requirement in match.gaps:
+                label = "Saknas" if requirement.met == "no" else "Saknas delvis"
+                print(f"   {label}: {requirement.text}")
             for requirement in match.unclear:
                 print(f"   Kolla själv: {requirement.text}")
             print(f"   Från dina dokument: {match.facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
 
-        self.write_applications([match.job for match in matches], profile)
+        self.write_applications(matches, profile)
 
-    def write_applications(self, jobs: list[Job], profile: Profile) -> None:
+    def write_applications(self, matches: list[Match], profile: Profile) -> None:
         # A new folder every time, so that earlier applications are never overwritten
         folder = OUTPUT / datetime.now().strftime("%Y-%m-%d_%H%M%S")
         saved = 0
 
         print()
-        for number, job in enumerate(jobs, start=1):
-            print(f"Skriver ansökan {number} av {len(jobs)}: {job.title}")
+        for number, match in enumerate(matches, start=1):
+            print(f"Skriver ansökan {number} av {len(matches)}: {match.job.title}")
             try:
-                save_application(write_application(job, profile), folder)
+                save_application(write_application(match, profile), folder)
                 saved += 1
             except AiError as error:
                 print(f"   Det gick inte: {error}")

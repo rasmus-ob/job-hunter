@@ -24,6 +24,10 @@ def parse_text(answer: str) -> str:
     return answer
 
 
+def parse_optional(answer: str) -> str:
+    return answer
+
+
 def parse_list(answer: str) -> list[str]:
     items = [item.strip() for item in answer.split(",") if item.strip()]
     if not items:
@@ -147,6 +151,28 @@ def all_questions(known_municipalities: list[str]) -> list[Question]:
             "Vill inte jobba med",
             "Finns det något du inte vill eller kan jobba med?",
             parse_text,
+        ),
+        Question(
+            "priorities",
+            "Viktigast",
+            "Vad är viktigast för dig i ett jobb? Skriv det viktigaste först."
+            "\nTill exempel: rätt bransch, lön, nära hemmet, passande tider, bra kollegor."
+            "\nEnter hoppar över.",
+            parse_optional,
+        ),
+        Question(
+            "dream_job",
+            "Drömjobb",
+            "Vad vill du jobba med efter studierna? Enter hoppar över.",
+            parse_optional,
+        ),
+        Question(
+            "likes_and_dislikes",
+            "Bra och dåligt",
+            "Vad har du tyckt om och inte tyckt om på tidigare jobb, praktik eller i skolan?"
+            "\nTill exempel: Gillade att hjälpa kunder, tyckte inte om att sitta still."
+            "\nEnter hoppar över.",
+            parse_optional,
         ),
         Question(
             "driving_licenses",

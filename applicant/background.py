@@ -1,11 +1,7 @@
 from pathlib import Path
 
-from applicant.questions import Question, parse_text
+from applicant.questions import Question, parse_optional, parse_text
 from core.privacy import EMAIL, PHONE
-
-
-def parse_optional(answer: str) -> str:
-    return answer
 
 
 def parse_email(answer: str) -> str:

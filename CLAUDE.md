@@ -87,8 +87,11 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 
 ## Matchning och brev
 
-- Claude bedömer varje jobb för sig: krav med citat ur annonsen och betyg 0-4 för önskemål, erfarenhet och tider. Koden räknar ut poängen med `WEIGHTS` i `rank.py`.
-- Ett krav som inte uppfylls stoppar jobbet, men bara om citatet finns i annonsen. Annars räknas det som oklart, och studenten får kolla själv.
+- Claude bedömer varje jobb för sig: krav med citat ur annonsen och betyg 0-4 för önskemål, erfarenhet, tider och det som är viktigast för studenten. Koden räknar ut poängen med `WEIGHTS` i `rank.py`.
+- Var optimistisk: hellre ett jobb för mycket än ett för lite. Krav som saknas ger avdrag (`PENALTIES`) och visas för studenten. Jobb där ett eller två krav saknas ska oftast vara kvar.
+- Två saker stoppar alltid ett jobb: det studenten inte vill jobba med, och krav i lag som studenten inte uppfyller, till exempel legitimation.
+- Ett krav räknas som saknat bara om citatet finns i annonsen. Annars är det oklart, och studenten får kolla själv.
+- Brev är optimistiska men ärliga. För krav som saknas bygger de en bro från något studenten har gjort till hur studenten kan lära sig det.
 - `experience_required` från API:et är nästan alltid `true` och går inte att lita på.
 - CV och brev får bara innehålla fakta från CV:t, dokumenten och svaren. Hitta aldrig på erfarenhet.
 - Spara länken till annonsen med varje ansökan.
@@ -111,7 +114,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 7. Meritlista med källor, som studenten rättar en gång.
 8. Minne för jobb: sedda, valda och nekade med orsak. Visa bara nya jobb och ta hänsyn till tidigare val.
 
-**Senare:** daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
+**Senare:** rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
 
 Bygg inte databas, webbsida, inloggning, betalning eller automatiskt skickade ansökningar än.
 
