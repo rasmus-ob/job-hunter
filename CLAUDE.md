@@ -20,7 +20,7 @@ Titta på de riktiga namnen först och byt inte namn på något utan att fråga.
 job-hunter/
   main.py                 startar programmet, enda filen som pratar med användaren
   core/
-    ai.py                 ask_ai(), enda stället som anropar Claude
+    ai.py                 ask_ai(), enda stället som anropar Claude, och has_quote()
     privacy.py            tar bort och hittar e-post, telefon och personnummer
     profile.py            Profile, studentens uppgifter, och JobType
     models/job.py         Job, modellen för en annons, och JobRequirements, kraven i den
@@ -29,6 +29,7 @@ job-hunter/
     background.py         frågor som blir ett CV åt den som inte har något
     questions.py          Question och alla frågor om sökningen
     find_answers.py       låter Claude hitta svaren på frågorna i filerna
+    merits.py             låter Claude göra en meritlista med källa och citat
     saved_profile.py      SavedProfile, sparar profilen och läser om ändrade filer
   job_searcher/
     job_searcher.py       JobSearcher, hämtar annonser och returnerar Job
@@ -77,6 +78,7 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 
 1. Läs CV:t och en mapp med andra dokument. Finns inget CV ställs frågor som blir ett, och svaren sparas i `cv/`.
 2. Claude letar efter svar på frågorna i `questions.py`. Studenten får rätta det som hittades, och resten ställs som frågor.
+   Claude gör också en meritlista. Studenten rättar den en gång, och sedan visas bara nya meriter.
    Allt sparas i `saved/profile.json`. Nästa gång visas profilen, och bara nya och ändrade filer läses om. Svaren sparas som studenten skrev dem och tolkas med `question.parse`.
 3. Hämta annonser och sortera bort med vanlig kod: utgånget datum, fel ort, körkort som saknas.
 4. Claude läser och bedömer varje annons som är kvar.
@@ -97,7 +99,8 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 - Ett krav räknas som saknat bara om citatet finns i annonsen. Annars är det oklart, och studenten får kolla själv.
 - Brev är optimistiska men ärliga. För krav som saknas bygger de en bro från något studenten har gjort till hur studenten kan lära sig det.
 - `experience_required` från API:et är nästan alltid `true` och går inte att lita på.
-- CV och brev får bara innehålla fakta från CV:t, dokumenten och svaren. Hitta aldrig på erfarenhet.
+- Meritlistan ersätter CV:t och dokumenten när Claude bedömer jobb och skriver. Då gäller studentens rättningar överallt. Filernas text skickas bara om listan saknas.
+- CV och brev får bara innehålla fakta från meritlistan och svaren. Hitta aldrig på erfarenhet.
 - Spara länken till annonsen med varje ansökan.
 
 ## Plan
@@ -115,7 +118,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 
 5. KLART: Spara CV-text, dokument och svar i en mapp som git ignorerar.
 6. KLART: Återanvänd profilen. Läs bara om nya och ändrade filer, och fråga om datum som har passerat.
-7. Meritlista med källor, som studenten rättar en gång.
+7. KLART: Meritlista med källor, som studenten rättar en gång.
 8. Minne för jobb: sedda, valda och nekade med orsak. Visa bara nya jobb och ta hänsyn till tidigare val.
 
 **Senare:** rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.

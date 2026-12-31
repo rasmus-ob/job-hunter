@@ -14,6 +14,7 @@ from applicant.background import (
 )
 from applicant.cv import CvError, read_cv
 from applicant.find_answers import find_answers
+from applicant.merits import find_merits
 from applicant.questions import Question, all_questions
 from applicant.saved_profile import (
     ProfileError,
@@ -23,9 +24,10 @@ from applicant.saved_profile import (
     remove_unusable_answers,
     save_profile,
     update_files,
+    valid_merits,
 )
 from core.ai import AiError
-from core.profile import Profile
+from core.profile import BY_STUDENT, Merit, Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
 from matching.match import filter_jobs
@@ -99,7 +101,7 @@ class JobHunter:
                 print(f"   {label}: {requirement.text}")
             for requirement in match.unclear:
                 print(f"   Kolla själv: {requirement.text}")
-            print(f"   Från dina dokument: {match.facts or 'inget som är relevant för jobbet'}")
+            print(f"   Dina meriter: {match.facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
 
         chosen = self.ask_for_numbers(
@@ -149,6 +151,7 @@ class JobHunter:
         save_profile(saved, PROFILE_FILE)
 
         self.search_files(saved, questions)
+        self.search_merits(saved)
         self.ask_missing(saved, questions)
         if not is_new:
             self.review(saved, questions)
@@ -161,13 +164,14 @@ class JobHunter:
             print("\nDin profil:")
             print(f"1. CV: {saved.cv_path}")
             print(f"2. Andra dokument: {', '.join(saved.documents) or 'inga'}")
-            for number, question in enumerate(questions, start=3):
+            print(f"3. Meritlista: {len(saved.merits)} meriter")
+            for number, question in enumerate(questions, start=4):
                 print(f"{number}. {question.label}: {saved.answers[question.field] or '-'}")
 
             wrong = self.ask_for_numbers(
                 "Tryck Enter om allt stämmer, eller skriv numren på det du vill ändra "
                 "(till exempel 2, 5).",
-                len(questions) + 2,
+                len(questions) + 3,
             )
             if not wrong:
                 return
@@ -176,7 +180,10 @@ class JobHunter:
                 self.choose_cv(saved)
             if 2 in wrong:
                 self.choose_folder(saved)
-            for number, question in enumerate(questions, start=3):
+            if 3 in wrong:
+                saved.merits = self.check_merits(saved, saved.merits)
+                saved.merits += self.ask_for_merits()
+            for number, question in enumerate(questions, start=4):
                 if number in wrong:
                     saved.answers[question.field] = self.ask(question)
 
@@ -184,6 +191,7 @@ class JobHunter:
                 print(message)
             save_profile(saved, PROFILE_FILE)
             self.search_files(saved, questions)
+            self.search_merits(saved)
 
     def search_files(self, saved: SavedProfile, questions: list[Question]) -> None:
         """Look for answers in files that have not been searched, and let the user check them."""
@@ -232,6 +240,82 @@ class JobHunter:
         for file in [saved.cv, *saved.documents.values()]:
             file.searched = True
         save_profile(saved, PROFILE_FILE)
+
+    def search_merits(self, saved: SavedProfile) -> None:
+        """List the merits in new and changed files, and let the user check the new ones."""
+        is_first = not saved.merits
+        cv = saved.cv if not saved.cv.in_merits else None
+        documents = {name: file for name, file in saved.documents.items() if not file.in_merits}
+        known = valid_merits(saved)
+
+        if cv or documents:
+            print("\nGör en lista över dina meriter...")
+            try:
+                name, found = find_merits(
+                    cv.text if cv else "",
+                    {name: file.text for name, file in documents.items()},
+                    known,
+                    saved.rejected_merits,
+                )
+            except AiError as error:
+                print(f"{error}\nMeritlistan uppdateras inte den här gången.")
+                return
+
+            if found:
+                print("Det här hittade jag:" if is_first else "Det här är nytt:")
+                found = self.check_merits(saved, found)
+            else:
+                print("Hittade inga nya meriter.")
+            if is_first:
+                found += self.ask_for_merits()
+
+            known += found
+            saved.name = name if cv else saved.name
+            for file in [saved.cv, *saved.documents.values()]:
+                file.in_merits = True
+
+        saved.merits = known
+        save_profile(saved, PROFILE_FILE)
+
+    def check_merits(self, saved: SavedProfile, merits: list[Merit]) -> list[Merit]:
+        """Show merits until the user says that they are right. Returns the corrected ones."""
+        while merits:
+            for number, merit in enumerate(merits, start=1):
+                print(f"{number}. {merit.kind}: {merit.text} ({merit.source})")
+                if merit.source != BY_STUDENT and not merit.quote:
+                    print("   Obs: jag hittar inte det här ordagrant i filen. Stämmer det?")
+
+            wrong = self.ask_for_numbers(
+                "Tryck Enter om allt stämmer, eller skriv numren på det du vill ändra eller "
+                "ta bort (till exempel 2, 5).",
+                len(merits),
+            )
+            if not wrong:
+                break
+
+            checked = []
+            for number, merit in enumerate(merits, start=1):
+                if number not in wrong:
+                    checked.append(merit)
+                    continue
+                saved.rejected_merits.append(merit.text)
+                text = read_line(
+                    f"\n{merit.text}\nSkriv hur det ska stå, eller tryck Enter för att ta bort.\n> "
+                )
+                if text:
+                    checked.append(Merit(merit.kind, text, BY_STUDENT))
+            merits = checked
+            print()
+        return merits
+
+    def ask_for_merits(self) -> list[Merit]:
+        """Ask for merits that are not in the files."""
+        merits = []
+        prompt = "Saknas något? Skriv en merit i taget, och tryck Enter när du är klar."
+        while text := read_line(f"\n{prompt}\n> "):
+            merits.append(Merit("Övrigt", text, BY_STUDENT))
+            prompt = "Något mer?"
+        return merits
 
     def ask_missing(self, saved: SavedProfile, questions: list[Question]) -> None:
         for question in questions:

@@ -13,6 +13,19 @@ class JobType(Enum):
 
 
 @dataclass
+class Merit:
+    """Something the student has done or knows, checked by the student."""
+
+    kind: str
+    text: str
+    source: str  # The file where it stands, or BY_STUDENT
+    quote: str = ""  # Where the file says so, empty if it was not found
+
+
+BY_STUDENT = "du"  # Source of merits that the student has written
+
+
+@dataclass
 class Profile:
     # From the CV file
     cv_text: str
@@ -38,3 +51,7 @@ class Profile:
 
     # Other documents, such as letters and diplomas: file name -> text
     documents: dict[str, str] = field(default_factory=dict)
+
+    # Used instead of the CV and the documents. Empty if there is no list yet
+    merits: list[Merit] = field(default_factory=list)
+    name: str = ""

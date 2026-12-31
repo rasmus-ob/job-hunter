@@ -5,7 +5,7 @@ from datetime import date
 from pathlib import Path
 
 from core.models.job import Job, JobRequirements
-from core.profile import JobType, Profile
+from core.profile import JobType, Merit, Profile
 
 FOLDER = Path(__file__).parent
 ANSWERS = FOLDER / "answers.json"
@@ -46,6 +46,28 @@ Python, SQL, HTML, Git, Windows, Excel
     studies="Systemvetenskap",
     graduation="juni 2028",
     languages=["svenska", "engelska"],
+    name="Alex Påhittad",
+    merits=[
+        Merit(
+            "Jobb",
+            "Kassabiträde på Ica i Sundsvall, sommaren 2024 och sommaren 2025. Kassa, varuplock och "
+            "kundservice. Lärde upp två nya sommarjobbare.",
+            "CV",
+        ),
+        Merit(
+            "Utbildning",
+            "Systemvetenskap, Mittuniversitetet, 2025-2028. Har läst programmering i Python, "
+            "databaser och webb.",
+            "CV",
+        ),
+        Merit("Utbildning", "Teknikprogrammet, Hedbergska gymnasiet, 2022-2025", "CV"),
+        Merit("Kunskap", "Python, SQL, HTML, Git, Windows och Excel", "CV"),
+        Merit(
+            "Engagemang",
+            "Hjälper en förening med hemsidan och medlemmarnas datorproblem sedan 2024.",
+            "CV",
+        ),
+    ],
 )
 
 

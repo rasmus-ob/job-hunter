@@ -6,7 +6,9 @@ from pathlib import Path
 
 from applicant.cv import CvError, list_documents, read_cv
 from applicant.questions import Question
-from core.profile import Profile
+from core.ai import has_quote
+from core.privacy import remove_contact_details
+from core.profile import BY_STUDENT, Merit, Profile
 
 
 class ProfileError(Exception):
@@ -18,6 +20,7 @@ class SavedFile:
     text: str
     hash: str  # Changes when the file changes
     searched: bool = False  # True when Claude has looked for answers in it
+    in_merits: bool = False  # True when its merits are in the list
 
 
 @dataclass
@@ -30,6 +33,9 @@ class SavedProfile:
     documents: dict[str, SavedFile] = field(default_factory=dict)  # By file name
     skipped: dict[str, str] = field(default_factory=dict)  # Unreadable files: name -> hash
     answers: dict[str, str] = field(default_factory=dict)  # Question field -> answer as written
+    name: str = ""
+    merits: list[Merit] = field(default_factory=list)
+    rejected_merits: list[str] = field(default_factory=list)  # Wrong according to the student
 
 
 def load_profile(path: Path) -> SavedProfile:
@@ -43,6 +49,7 @@ def load_profile(path: Path) -> SavedProfile:
         data = json.loads(path.read_text(encoding="utf-8"))
         data["cv"] = SavedFile(**data["cv"]) if data["cv"] else None
         data["documents"] = {name: SavedFile(**item) for name, item in data["documents"].items()}
+        data["merits"] = [Merit(**item) for item in data.get("merits", [])]
         return SavedProfile(**data)
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         damaged = path.with_name("profile_damaged.json")
@@ -104,6 +111,20 @@ def update_files(profile: SavedProfile) -> list[str]:
     return messages
 
 
+def valid_merits(profile: SavedProfile) -> list[Merit]:
+    """Return the merits that still stand in a file, and those written by the student."""
+    files = {remove_contact_details(name): file for name, file in profile.documents.items()}
+    files["CV"] = profile.cv
+    valid = []
+    for merit in profile.merits:
+        file = files.get(merit.source)
+        if merit.source == BY_STUDENT or (
+            file and (file.in_merits or has_quote(remove_contact_details(file.text), merit.quote))
+        ):
+            valid.append(merit)
+    return valid
+
+
 def remove_unusable_answers(
     profile: SavedProfile, questions: list[Question], today: date
 ) -> list[Question]:
@@ -126,9 +147,13 @@ def remove_unusable_answers(
 
 
 def build_profile(profile: SavedProfile, questions: list[Question]) -> Profile:
+    # Without merits from a file, the AI has to read the files themselves
+    has_list = any(merit.source != BY_STUDENT for merit in profile.merits)
     return Profile(
         cv_text=profile.cv.text,
         documents={name: file.text for name, file in profile.documents.items()},
+        merits=profile.merits if has_list or profile.cv.in_merits else [],
+        name=profile.name,
         **{q.field: q.parse(profile.answers[q.field]) for q in questions},
     )
 

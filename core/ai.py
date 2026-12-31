@@ -71,3 +71,14 @@ def error_message(response: requests.Response) -> str:
     except (ValueError, KeyError, TypeError):
         details = "ingen förklaring"
     return f"Claude svarade med fel {response.status_code}: {details}"
+
+
+def has_quote(text: str, quote: str) -> bool:
+    """Check that something the AI quotes is in the text, so that nothing is made up."""
+    quote = _simplify(quote)
+    return bool(quote) and quote in _simplify(text)
+
+
+def _simplify(text: str) -> str:
+    """Keep only letters and digits, so that line breaks and quotation marks do not matter."""
+    return " ".join("".join(c if c.isalnum() else " " for c in text.lower()).split())
