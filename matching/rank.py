@@ -84,13 +84,17 @@ class Match:
         penalty = min(len(self.unclear) * UNCLEAR_PENALTY, MAX_UNCLEAR_PENALTY)
         return max(round(rating / max(RATINGS) * 100) - penalty, 0)
 
+    @property
+    def recommended(self) -> bool:
+        return self.possible and self.score >= MIN_SCORE
+
 
 def pick_best_jobs(
     jobs: list[Job], profile: Profile, on_progress: Callable[[int], None] = lambda done: None
 ) -> tuple[list[Match], int]:
     """Return the jobs that fit best, and how many jobs the AI failed to judge."""
     matches = judge_jobs(jobs, profile, on_progress)
-    good = [match for match in matches if match.possible and match.score >= MIN_SCORE]
+    good = [match for match in matches if match.recommended]
     good.sort(key=lambda match: match.score, reverse=True)
     return good[:MAX_RESULTS], len(jobs) - len(matches)
 

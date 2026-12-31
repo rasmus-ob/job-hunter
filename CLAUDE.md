@@ -39,12 +39,16 @@ job-hunter/
     write.py              Profile + Job -> CV och brev
     cv_file.py            CV som text och PDF, med typsnittet i fonts/
     save.py               sparar varje ansökan i en egen mapp
+  evaluation/             mäter matchningen, används bara under utveckling
+    testset.py            den påhittade studenten, laddar jobs.json och answers.json
+    label.py              Rasmus markerar vilka jobb som passar
+    measure.py            jämför Claudes bedömning med markeringarna
   cv/                     studentens filer, ignoreras av git
   output/                 färdiga ansökningar, ignoreras av git
 ```
 
 - `core` importerar aldrig från de andra modulerna.
-- Bara `main.py` använder `input()` och `print()`. En webbsida ska kunna använda samma kod senare.
+- Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. En webbsida ska kunna använda samma kod senare.
 
 ## Hämta annonser (JobSearch)
 
@@ -95,7 +99,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 
 **Bättre matchning**
 
-1. Mät: cirka 30 sparade annonser och en påhittad student, där Rasmus har markerat vilka jobb som passar. Ett kommando visar hur ofta Claude håller med.
+1. BYGGT, väntar på markeringar: Mät: cirka 30 sparade annonser och en påhittad student, där Rasmus har markerat vilka jobb som passar. Ett kommando visar hur ofta Claude håller med: `python -m evaluation.measure`. Kör det före och efter varje ändring av matchningen.
 2. KLART: Bedöm varje jobb för sig.
 3. Visa alla bra jobb i stället för fem. Studenten väljer vilka som får CV och brev.
 4. Sök bredare, även deltid och vikariat.
