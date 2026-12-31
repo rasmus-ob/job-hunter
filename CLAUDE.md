@@ -36,6 +36,7 @@ job-hunter/
     municipalities.py     hämtar kommunernas namn och koder
   matching/
     match.py              sorterar bort omöjliga jobb med vanlig kod
+    job_memory.py         JobMemory, minns sedda, valda, nekade och olämpliga jobb
     rank.py               Claude bedömer varje jobb, koden räknar ut poängen
   writing/
     write.py              Profile + Job -> CV och brev
@@ -46,7 +47,7 @@ job-hunter/
     label.py              Rasmus markerar vilka jobb som passar
     measure.py            jämför Claudes bedömning med markeringarna
   cv/                     studentens filer, ignoreras av git
-  saved/                  profile.json, den sparade profilen, ignoreras av git
+  saved/                  profile.json (profilen) och jobs.json (minnet av jobb), ignoreras av git
   output/                 färdiga ansökningar, ignoreras av git
 ```
 
@@ -80,9 +81,9 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 2. Claude letar efter svar på frågorna i `questions.py`. Studenten får rätta det som hittades, och resten ställs som frågor.
    Claude gör också en meritlista. Studenten rättar den en gång, och sedan visas bara nya meriter.
    Allt sparas i `saved/profile.json`. Nästa gång visas profilen, och bara nya och ändrade filer läses om. Svaren sparas som studenten skrev dem och tolkas med `question.parse`.
-3. Hämta annonser och sortera bort med vanlig kod: utgånget datum, fel ort, körkort som saknas.
+3. Hämta annonser och sortera bort med vanlig kod: utgånget datum, fel ort, körkort som saknas. Jobb från tidigare körningar tas också bort, se `job_memory.py`.
 4. Claude läser och bedömer varje annons som är kvar.
-5. Alla jobb över `MIN_SCORE` visas, de bästa först. Studenten väljer vilka som får CV och brev.
+5. Alla jobb över `MIN_SCORE` visas, de bästa först. Studenten väljer vilka som får CV och brev, och kan neka jobb med en orsak som Claude tar hänsyn till nästa gång.
 
 ## AI
 
@@ -98,6 +99,7 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 - Två saker stoppar alltid ett jobb: det studenten inte vill jobba med, och krav i lag som studenten inte uppfyller, till exempel legitimation.
 - Ett krav räknas som saknat bara om citatet finns i annonsen. Annars är det oklart, och studenten får kolla själv.
 - Brev är optimistiska men ärliga. För krav som saknas bygger de en bro från något studenten har gjort till hur studenten kan lära sig det.
+- Olämpliga jobb bedöms igen när profilen eller reglerna i `rank.py` ändras (`fingerprint`). Ta bort `saved/jobs.json` för att se alla jobb igen.
 - `experience_required` från API:et är nästan alltid `true` och går inte att lita på.
 - Meritlistan ersätter CV:t och dokumenten när Claude bedömer jobb och skriver. Då gäller studentens rättningar överallt. Filernas text skickas bara om listan saknas.
 - CV och brev får bara innehålla fakta från meritlistan och svaren. Hitta aldrig på erfarenhet.
@@ -119,7 +121,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 5. KLART: Spara CV-text, dokument och svar i en mapp som git ignorerar.
 6. KLART: Återanvänd profilen. Läs bara om nya och ändrade filer, och fråga om datum som har passerat.
 7. KLART: Meritlista med källor, som studenten rättar en gång.
-8. Minne för jobb: sedda, valda och nekade med orsak. Visa bara nya jobb och ta hänsyn till tidigare val.
+8. KLART: Minne för jobb: sedda, valda och nekade med orsak. Visa bara nya jobb och ta hänsyn till tidigare val.
 
 **Senare:** rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
 

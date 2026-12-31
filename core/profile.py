@@ -26,6 +26,14 @@ BY_STUDENT = "du"  # Source of merits that the student has written
 
 
 @dataclass
+class RejectedJob:
+    """A job that the student said no to in an earlier run."""
+
+    title: str
+    reason: str
+
+
+@dataclass
 class Profile:
     # From the CV file
     cv_text: str
@@ -55,3 +63,7 @@ class Profile:
     # Used instead of the CV and the documents. Empty if there is no list yet
     merits: list[Merit] = field(default_factory=list)
     name: str = ""
+
+    # Choices from earlier runs
+    chosen_jobs: list[str] = field(default_factory=list)  # Titles
+    rejected_jobs: list[RejectedJob] = field(default_factory=list)

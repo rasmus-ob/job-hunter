@@ -27,11 +27,20 @@ from applicant.saved_profile import (
     valid_merits,
 )
 from core.ai import AiError
+from core.models.job import Job
 from core.profile import BY_STUDENT, Merit, Profile
 from job_searcher.job_searcher import JobSearcher
 from job_searcher.municipalities import fetch_municipalities
+from matching.job_memory import (
+    CHOSEN,
+    REJECTED,
+    SEEN,
+    UNFIT,
+    JobMemory,
+    MemoryFileError,
+)
 from matching.match import filter_jobs
-from matching.rank import Match, find_good_jobs
+from matching.rank import Match, find_good_jobs, fingerprint
 from writing.save import save_application
 from writing.write import write_application
 
@@ -43,6 +52,7 @@ except ImportError:
 OUTPUT = Path(__file__).parent / "output"
 CV_FOLDER = Path(__file__).parent / "cv"  # Ignored by git
 PROFILE_FILE = Path(__file__).parent / "saved" / "profile.json"  # Ignored by git
+JOBS_FILE = PROFILE_FILE.with_name("jobs.json")
 
 
 def read_line(prompt: str) -> str:
@@ -69,28 +79,82 @@ class JobHunter:
             return
 
         suitable = filter_jobs(jobs, profile, date.today())
-
         print(f"Hittade {len(jobs)} jobb, {len(suitable)} är kvar efter bortsorteringen.")
+
+        memory = self.load_memory()
+        new = self.choose_new_jobs(suitable, memory, fingerprint(profile))
+        if not new:
+            print("Det finns inga nya jobb just nu.")
+            return
+        profile.chosen_jobs = memory.chosen_titles()
+        profile.rejected_jobs = memory.rejected_jobs()
 
         print("Claude läser och bedömer varje annons. Det kan ta några minuter.")
         try:
-            matches, failed = find_good_jobs(
-                suitable,
+            matches, unfit = find_good_jobs(
+                new,
                 profile,
-                lambda done: print(f"\r{done} av {len(suitable)} klara", end="", flush=True),
+                lambda done: print(f"\r{done} av {len(new)} klara", end="", flush=True),
             )
         except AiError as error:
             print(error)
             return
 
         print()
-        if failed:
-            print(f"{failed} jobb kunde inte bedömas och är inte med.")
+        if failed := len(new) - len(matches) - len(unfit):
+            print(f"{failed} jobb kunde inte bedömas och är inte med. De provas igen nästa gång.")
+
+        for match in unfit:
+            memory.remember(match.job, UNFIT, fingerprint=fingerprint(profile))
+        memory.save()
 
         if not matches:
-            print("Inget jobb passade tillräckligt bra.")
+            print("Inget nytt jobb passade tillräckligt bra.")
             return
 
+        self.show_matches(matches)
+        for match in matches:
+            memory.remember(match.job, SEEN)
+        memory.save()
+
+        chosen = self.ask_for_numbers(
+            "Vilka jobb vill du söka? Skriv numren (till exempel 1, 3) eller alla. "
+            "Tryck Enter för inga.",
+            len(matches),
+        )
+        if len(chosen) < len(matches):
+            self.ask_for_rejected(matches, chosen, memory)
+        if not chosen:
+            print("Inga ansökningar skrevs.")
+            return
+        self.write_applications(
+            [matches[number - 1] for number in sorted(chosen)], profile, memory
+        )
+
+    def load_memory(self) -> JobMemory:
+        memory = JobMemory(JOBS_FILE)
+        try:
+            memory.load(date.today())
+        except MemoryFileError as error:
+            print(f"{error}\nAlla jobb räknas som nya.")
+        return memory
+
+    def choose_new_jobs(self, jobs: list[Job], memory: JobMemory, fingerprint: str) -> list[Job]:
+        """Leave out jobs from earlier runs, but offer those the student has not decided on."""
+        new = memory.new_jobs(jobs, fingerprint)
+        print(f"{len(new)} av dem är nya eller behöver bedömas igen.")
+
+        undecided = memory.undecided(jobs)
+        if undecided:
+            answer = read_line(
+                f"\nDu har sett {len(undecided)} jobb tidigare utan att välja eller neka dem. "
+                "Vill du ha med dem igen?\nSkriv ja, eller tryck Enter för nej.\n> "
+            )
+            if answer.lower() in ("ja", "j"):
+                new += undecided
+        return new
+
+    def show_matches(self, matches: list[Match]) -> None:
         print(f"{len(matches)} jobb är värda att söka, de bästa först.")
         for number, match in enumerate(matches, start=1):
             print(f"\n{number}. {match.job.title} ({match.score}/100)")
@@ -104,17 +168,24 @@ class JobHunter:
             print(f"   Dina meriter: {match.facts or 'inget som är relevant för jobbet'}")
             print(f"   {match.job.webpage_url}")
 
-        chosen = self.ask_for_numbers(
-            "Vilka jobb vill du söka? Skriv numren (till exempel 1, 3) eller alla. "
+    def ask_for_rejected(
+        self, matches: list[Match], chosen: set[int], memory: JobMemory
+    ) -> None:
+        """Ask which jobs the student does not want, and why."""
+        rejected = self.ask_for_numbers(
+            "Är det några jobb du inte vill ha? Skriv numren, så lär sig programmet av det. "
             "Tryck Enter för inga.",
             len(matches),
         )
-        if not chosen:
-            print("Inga ansökningar skrevs.")
-            return
-        self.write_applications([matches[number - 1] for number in sorted(chosen)], profile)
+        for number in sorted(rejected - chosen):
+            job = matches[number - 1].job
+            reason = read_line(f"\nVarför inte {job.title}? Enter hoppar över.\n> ")
+            memory.remember(job, REJECTED, reason)
+            memory.save()
 
-    def write_applications(self, matches: list[Match], profile: Profile) -> None:
+    def write_applications(
+        self, matches: list[Match], profile: Profile, memory: JobMemory
+    ) -> None:
         # A new folder every time, so that earlier applications are never overwritten
         folder = OUTPUT / datetime.now().strftime("%Y-%m-%d_%H%M%S")
         saved = 0
@@ -124,9 +195,12 @@ class JobHunter:
             print(f"Skriver ansökan {number} av {len(matches)}: {match.job.title}")
             try:
                 save_application(write_application(match, profile), folder)
-                saved += 1
             except AiError as error:
                 print(f"   Det gick inte: {error}")
+                continue
+            saved += 1
+            memory.remember(match.job, CHOSEN)
+            memory.save()
 
         if saved:
             print(f"\n{saved} av {len(matches)} ansökningar finns i {folder}")

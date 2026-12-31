@@ -1,3 +1,4 @@
+import hashlib
 import json
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -52,6 +53,12 @@ Betygen är 0-4, där 0 är inte alls, 2 är delvis och 4 är mycket väl:
 - priorities: hur väl jobbet stämmer med det som är viktigast för studenten (priorities), är ett
   steg mot drömjobbet (dream_job) och liknar det som studenten har tyckt om (likes_and_dislikes).
   Ge 2 om studenten eller annonsen inte säger något om det.
+
+chosen_jobs är jobb som studenten har valt att söka tidigare, och rejected_jobs är jobb som
+studenten har nekat och varför. Sänk det betyg som orsaken handlar om för jobb där samma orsak
+gäller. En orsak gäller bara det som den säger. Har studenten nekat ett butiksjobb för att det var
+långt bort är andra butiksjobb fortfarande bra. Ett nekat jobb gör aldrig unwanted till true.
+Liknar jobbet något i chosen_jobs får wishes höjas ett steg.
 
 facts: de meriter som talar för jobbet, kort och på svenska. Skriv källan (source) inom parentes
 efter det som inte kommer från CV:t. Tom text om inget är relevant.
@@ -113,12 +120,22 @@ class Match:
 
 def find_good_jobs(
     jobs: list[Job], profile: Profile, on_progress: Callable[[int], None] = lambda done: None
-) -> tuple[list[Match], int]:
-    """Return the jobs worth applying for, best first, and how many the AI failed to judge."""
+) -> tuple[list[Match], list[Match]]:
+    """Return the jobs worth applying for, best first, and those that did not fit.
+
+    Jobs that the AI failed to judge are in neither list.
+    """
     matches = judge_jobs(jobs, profile, on_progress)
     good = [match for match in matches if match.recommended]
     good.sort(key=lambda match: match.score, reverse=True)
-    return good, len(jobs) - len(matches)
+    return good, [match for match in matches if not match.recommended]
+
+
+def fingerprint(profile: Profile) -> str:
+    """Return a text that changes when a job could be judged differently than before."""
+    rules = [INSTRUCTIONS, WEIGHTS, PENALTIES, MAX_UNCLEAR_PENALTY, MIN_SCORE]
+    text = json.dumps([rules, describe_student(profile)], ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def judge_jobs(
@@ -131,7 +148,7 @@ def judge_jobs(
     if not jobs:
         return []
 
-    student = describe_student(profile)
+    student = describe_student(profile) | describe_choices(profile)
     batches = [jobs[i : i + BATCH_SIZE] for i in range(0, len(jobs), BATCH_SIZE)]
 
     matches = judge_batch(batches[0], student)
@@ -247,6 +264,17 @@ def describe_student(profile: Profile) -> dict:
         "studies": profile.studies,
         "graduation": profile.graduation,
         "languages": profile.languages,
+    }
+
+
+def describe_choices(profile: Profile) -> dict:
+    """Describe earlier choices. Kept apart, since they must never end up in a letter."""
+    return {
+        "chosen_jobs": profile.chosen_jobs,
+        "rejected_jobs": [
+            {"title": job.title, "reason": remove_contact_details(job.reason)}
+            for job in profile.rejected_jobs
+        ],
     }
 
 
