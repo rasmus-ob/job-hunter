@@ -8,6 +8,7 @@ dist
 
 # Personal data: CV files and generated applications
 /output/
+/saved/
 /cv/
 *.pdf
 *.doc

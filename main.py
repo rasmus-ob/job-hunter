@@ -1,6 +1,5 @@
 from datetime import date, datetime
 from pathlib import Path
-from typing import Any
 
 import requests
 from dotenv import load_dotenv
@@ -13,9 +12,18 @@ from applicant.background import (
     build_cv_text,
     save_cv_text,
 )
-from applicant.cv import CvError, read_cv, read_documents
+from applicant.cv import CvError, read_cv
 from applicant.find_answers import find_answers
 from applicant.questions import Question, all_questions
+from applicant.saved_profile import (
+    ProfileError,
+    SavedProfile,
+    build_profile,
+    load_profile,
+    remove_unusable_answers,
+    save_profile,
+    update_files,
+)
 from core.ai import AiError
 from core.profile import Profile
 from job_searcher.job_searcher import JobSearcher
@@ -32,6 +40,7 @@ except ImportError:
 
 OUTPUT = Path(__file__).parent / "output"
 CV_FOLDER = Path(__file__).parent / "cv"  # Ignored by git
+PROFILE_FILE = Path(__file__).parent / "saved" / "profile.json"  # Ignored by git
 
 
 def read_line(prompt: str) -> str:
@@ -122,48 +131,113 @@ class JobHunter:
             print("Läs igenom dem och rätta det som inte stämmer innan du skickar dem.")
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
-        cv_path, cv_text = self.ask_for_cv()
-        documents = self.ask_for_documents(cv_path)
-        if not cv_text:
-            cv_text = self.create_cv_text()
+        """Use the saved profile, and ask only about what is missing, new or outdated."""
         questions = all_questions(known_municipalities)
-
-        answers = self.answers_from_files(questions, cv_text, documents)
-        for question in questions:
-            if question.field not in answers:
-                answers[question.field] = self.ask(question)
-
-        return Profile(cv_text=cv_text, documents=documents, **answers)
-
-    def answers_from_files(
-        self, questions: list[Question], cv_text: str, documents: dict[str, str]
-    ) -> dict[str, Any]:
-        """Return the answers found in the files, except those the user says are wrong."""
-        print("\nLäser igenom dina filer...")
         try:
-            found = find_answers(questions, cv_text, documents, date.today())
+            saved = load_profile(PROFILE_FILE)
+        except ProfileError as error:
+            print(f"{error}\nVi börjar om från början.")
+            saved = SavedProfile()
+        is_new = saved.cv is None
+
+        if is_new:
+            self.choose_cv(saved)
+        for message in update_files(saved):
+            print(message)
+        for question in remove_unusable_answers(saved, questions, date.today()):
+            print(f"{question.label} stämmer inte längre och behöver ett nytt svar.")
+        save_profile(saved, PROFILE_FILE)
+
+        self.search_files(saved, questions)
+        self.ask_missing(saved, questions)
+        if not is_new:
+            self.review(saved, questions)
+
+        return build_profile(saved, questions)
+
+    def review(self, saved: SavedProfile, questions: list[Question]) -> None:
+        """Show the saved profile and let the user change it until everything is right."""
+        while True:
+            print("\nDin profil:")
+            print(f"1. CV: {saved.cv_path}")
+            print(f"2. Andra dokument: {', '.join(saved.documents) or 'inga'}")
+            for number, question in enumerate(questions, start=3):
+                print(f"{number}. {question.label}: {saved.answers[question.field] or '-'}")
+
+            wrong = self.ask_for_numbers(
+                "Tryck Enter om allt stämmer, eller skriv numren på det du vill ändra "
+                "(till exempel 2, 5).",
+                len(questions) + 2,
+            )
+            if not wrong:
+                return
+
+            if 1 in wrong:
+                self.choose_cv(saved)
+            if 2 in wrong:
+                self.choose_folder(saved)
+            for number, question in enumerate(questions, start=3):
+                if number in wrong:
+                    saved.answers[question.field] = self.ask(question)
+
+            for message in update_files(saved):
+                print(message)
+            save_profile(saved, PROFILE_FILE)
+            self.search_files(saved, questions)
+
+    def search_files(self, saved: SavedProfile, questions: list[Question]) -> None:
+        """Look for answers in files that have not been searched, and let the user check them."""
+        cv = saved.cv if not saved.cv.searched else None
+        documents = {name: file for name, file in saved.documents.items() if not file.searched}
+        if not cv and not documents:
+            return
+
+        print("\nLetar efter svar i dina filer...")
+        try:
+            found = find_answers(
+                questions,
+                cv.text if cv else "",
+                {name: file.text for name, file in documents.items()},
+                date.today(),
+            )
         except AiError as error:
-            print(f"{error}\nDu får svara på alla frågor själv.")
-            return {}
+            print(f"{error}\nSvaren i filerna används inte den här gången.")
+            return
 
-        if not found:
-            print("Hittade inga svar i filerna.")
-            return {}
+        # Do not ask about answers that are the same as before
+        found = [
+            answer
+            for answer in found
+            if answer.question.field not in saved.answers
+            or answer.question.parse(saved.answers[answer.question.field]) != answer.value
+        ]
 
-        print("Det här hittade jag:")
-        for number, answer in enumerate(found, start=1):
-            print(f"{number}. {answer.question.label}: {answer.text} ({answer.source})")
+        if found:
+            print("Det här hittade jag:")
+            for number, answer in enumerate(found, start=1):
+                old = saved.answers.get(answer.question.field)
+                before = f", tidigare: {old or '-'}" if old is not None else ""
+                print(f"{number}. {answer.question.label}: {answer.text} ({answer.source}){before}")
+            wrong = self.ask_for_numbers(
+                "Tryck Enter om allt stämmer, eller skriv numren på det som är fel "
+                "(till exempel 2, 5).",
+                len(found),
+            )
+            for number, answer in enumerate(found, start=1):
+                if number not in wrong:
+                    saved.answers[answer.question.field] = answer.text
+        else:
+            print("Hittade inga nya svar i filerna.")
 
-        wrong = self.ask_for_numbers(
-            "Tryck Enter om allt stämmer, eller skriv numren på det som är fel "
-            "(till exempel 2, 5).",
-            len(found),
-        )
-        return {
-            answer.question.field: answer.value
-            for number, answer in enumerate(found, start=1)
-            if number not in wrong
-        }
+        for file in [saved.cv, *saved.documents.values()]:
+            file.searched = True
+        save_profile(saved, PROFILE_FILE)
+
+    def ask_missing(self, saved: SavedProfile, questions: list[Question]) -> None:
+        for question in questions:
+            if question.field not in saved.answers:
+                saved.answers[question.field] = self.ask(question)
+                save_profile(saved, PROFILE_FILE)  # Nothing is lost if the program is stopped
 
     def ask_for_numbers(self, prompt: str, highest: int) -> set[int]:
         """Ask for numbers in a list. An empty answer gives none, and "alla" gives all."""
@@ -176,8 +250,40 @@ class JobHunter:
                 return {int(n) for n in numbers}
             print(f"Skriv bara nummer mellan 1 och {highest}.")
 
-    def create_cv_text(self) -> str:
-        """Ask about the student's background, for those who have no CV."""
+    def choose_cv(self, saved: SavedProfile) -> None:
+        """Ask for the CV, or create one from questions if the student has none."""
+        while True:
+            path = read_line(
+                "\nVar ligger ditt CV? (till exempel cv/mitt_cv.pdf)"
+                "\nHar du inget CV? Tryck Enter, så gör vi ett tillsammans.\n> "
+            )
+            try:
+                if path:
+                    read_cv(path)
+                break
+            except CvError as error:
+                print(error)
+
+        if saved.folder is None:
+            self.choose_folder(saved)
+        saved.cv_path = str(Path(path).expanduser().resolve() if path else self.create_cv())
+
+    def choose_folder(self, saved: SavedProfile) -> None:
+        while True:
+            folder = read_line(
+                "\nI vilken mapp ligger dina andra dokument, till exempel brev, diplom och betyg?"
+                "\n(till exempel cv, tryck Enter om du inte har några)\n> "
+            )
+            path = Path(folder).expanduser().resolve()
+            if not folder or path.is_dir():
+                break
+            print(f"Hittar inte mappen: {path}")
+
+        saved.folder = str(path) if folder else ""
+        saved.documents, saved.skipped = {}, {}
+
+    def create_cv(self) -> Path:
+        """Ask about the student's background and save the answers as a CV."""
         print("\nDå gör vi ett CV tillsammans. Ju mer konkret du svarar, desto bättre blir det.")
         answers = {question.field: self.ask(question) for question in CONTACT_QUESTIONS}
 
@@ -186,51 +292,19 @@ class JobHunter:
             jobs.append((job, self.ask(JOB_DETAILS_QUESTION)))
 
         answers |= {question.field: self.ask(question) for question in BACKGROUND_QUESTIONS}
-        text = build_cv_text(answers, jobs)
 
-        path = save_cv_text(text, CV_FOLDER)
+        path = save_cv_text(build_cv_text(answers, jobs), CV_FOLDER)
         print(f"\nDina svar finns i {path}")
-        print("Ange den filen som ditt CV nästa gång, så slipper du svara igen.")
-        return text
+        print("Du kan ändra i filen när du vill. Programmet läser om den nästa gång.")
+        return path.resolve()
 
-    def ask_for_cv(self) -> tuple[str, str]:
-        """Return the path and the text of the CV, both empty if there is none."""
+    def ask(self, question: Question) -> str:
+        """Ask until the answer is valid, and return it as it was written."""
         while True:
+            answer = read_line(f"\n{question.text}\n> ")
             try:
-                path = read_line(
-                    "Var ligger ditt CV? (till exempel cv/mitt_cv.pdf)"
-                    "\nHar du inget CV? Tryck Enter, så gör vi ett tillsammans.\n> "
-                )
-                if not path:
-                    return "", ""
-                return path, read_cv(path)
-            except CvError as error:
-                print(error)
-
-    def ask_for_documents(self, cv_path: str) -> dict[str, str]:
-        while True:
-            folder = read_line(
-                "\nI vilken mapp ligger dina andra dokument, till exempel brev, diplom och betyg?"
-                "\n(till exempel cv, tryck Enter för att hoppa över)\n> "
-            )
-            if not folder:
-                return {}
-            try:
-                documents, skipped = read_documents(folder, cv_path)
-            except CvError as error:
-                print(error)
-                continue
-
-            print(f"Läste {len(documents)} dokument: {', '.join(documents) or 'inga'}")
-            for name, reason in skipped.items():
-                print(f"Hoppade över {name}: {reason}")
-            return documents
-
-    def ask(self, question: Question) -> Any:
-        """Ask until the answer is valid."""
-        while True:
-            try:
-                return question.parse(read_line(f"\n{question.text}\n> "))
+                question.parse(answer)
+                return answer
             except ValueError as error:
                 print(error)
 

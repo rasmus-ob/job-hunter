@@ -29,6 +29,7 @@ job-hunter/
     background.py         frågor som blir ett CV åt den som inte har något
     questions.py          Question och alla frågor om sökningen
     find_answers.py       låter Claude hitta svaren på frågorna i filerna
+    saved_profile.py      SavedProfile, sparar profilen och läser om ändrade filer
   job_searcher/
     job_searcher.py       JobSearcher, hämtar annonser och returnerar Job
     municipalities.py     hämtar kommunernas namn och koder
@@ -44,6 +45,7 @@ job-hunter/
     label.py              Rasmus markerar vilka jobb som passar
     measure.py            jämför Claudes bedömning med markeringarna
   cv/                     studentens filer, ignoreras av git
+  saved/                  profile.json, den sparade profilen, ignoreras av git
   output/                 färdiga ansökningar, ignoreras av git
 ```
 
@@ -75,6 +77,7 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 
 1. Läs CV:t och en mapp med andra dokument. Finns inget CV ställs frågor som blir ett, och svaren sparas i `cv/`.
 2. Claude letar efter svar på frågorna i `questions.py`. Studenten får rätta det som hittades, och resten ställs som frågor.
+   Allt sparas i `saved/profile.json`. Nästa gång visas profilen, och bara nya och ändrade filer läses om. Svaren sparas som studenten skrev dem och tolkas med `question.parse`.
 3. Hämta annonser och sortera bort med vanlig kod: utgånget datum, fel ort, körkort som saknas.
 4. Claude läser och bedömer varje annons som är kvar.
 5. Alla jobb över `MIN_SCORE` visas, de bästa först. Studenten väljer vilka som får CV och brev.
@@ -110,8 +113,8 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 
 **Sparad profil**
 
-5. Spara CV-text, dokument och svar i en mapp som git ignorerar.
-6. Återanvänd profilen. Läs bara om nya och ändrade filer, och fråga om datum som har passerat.
+5. KLART: Spara CV-text, dokument och svar i en mapp som git ignorerar.
+6. KLART: Återanvänd profilen. Läs bara om nya och ändrade filer, och fråga om datum som har passerat.
 7. Meritlista med källor, som studenten rättar en gång.
 8. Minne för jobb: sedda, valda och nekade med orsak. Visa bara nya jobb och ta hänsyn till tidigare val.
 
@@ -122,5 +125,5 @@ Bygg inte databas, webbsida, inloggning, betalning eller automatiskt skickade an
 ## Säkerhet
 
 - API-nycklar ligger i `.env`, aldrig i koden.
-- `.env`, `cv/` och `output/` ska stå i `.gitignore`. Kontrollera det före varje commit.
+- `.env`, `cv/`, `saved/` och `output/` ska stå i `.gitignore`. Kontrollera det före varje commit.
 - Använd påhittade CV:n i tester och skriv inte ut hela CV:t i loggar.
