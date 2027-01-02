@@ -29,7 +29,7 @@ export function TaskStatus({ task }: { task: Task }) {
       ))}
       {task.kind === "applications" && task.state === "done" && (
         <p>
-          Filerna finns i mappen <code>backend/output</code>. Läs igenom dem innan du skickar dem.
+          <a href="#/ansokningar">Läs igenom dem</a> innan du skickar dem.
         </p>
       )}
     </section>

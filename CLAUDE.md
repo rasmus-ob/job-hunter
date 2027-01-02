@@ -62,9 +62,12 @@ job-hunter/
   frontend/               React-sidan
     vite.config.ts        skickar /api vidare till Python
     src/
+      App.tsx             menyn, vilken sida som visas och arbetet i bakgrunden
       api.ts              enda stället som anropar backend, med typerna för svaren
-      pages/JobsPage.tsx  jobblistan: söka, välja, neka och skriva ansökningar
-      components/         JobCard (ett jobb) och TaskStatus (hur långt arbetet har kommit)
+      questions.ts        hur sidan ställer frågorna, svaren kontrolleras i backend
+      useAttempt.ts       kör ett anrop och sparar felmeddelandet
+      pages/              JobsPage, ProfilePage och ApplicationsPage
+      components/         delarna som sidorna består av
       styles.css          utseendet, utan extra bibliotek
 ```
 
@@ -156,7 +159,7 @@ React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` ge
 9. KLART: Flytta Python-koden till `backend/`.
 10. KLART: Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
 11. KLART: Bygg API:et för jobb, ansökningar och profil. Arbete i bakgrunden följer sidan med `GET /api/task`.
-12. Bygg sidorna en i taget. Jobblistan är KLAR. Sedan profil och ansökningar.
+12. KLART: Bygg sidorna för jobb, profil och ansökningar. Nya fält i `questions.py` eller `background.py` behöver också en text i `questions.ts`.
 
 **Senare:** publicera webbsidan för andra, med Supabase för inloggning och sparade uppgifter. Rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
 

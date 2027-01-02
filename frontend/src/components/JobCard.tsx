@@ -5,7 +5,7 @@ type Props = {
   job: Job;
   selected: boolean;
   onSelect: (selected: boolean) => void;
-  onReject: (reason: string) => Promise<void>;
+  onReject: (reason: string) => Promise<unknown>;
 };
 
 export function JobCard({ job, selected, onSelect, onReject }: Props) {
