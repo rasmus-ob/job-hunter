@@ -4,17 +4,17 @@ import { ApplicationView } from "../components/ApplicationView";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { useAttempt } from "../useAttempt";
 
-type Props = { id: string; running: boolean };
+type Props = { id: string; written: number }; // written = finished since the server started
 
 /** The list of applications, or one of them when there is an id in the address. */
-export function ApplicationsPage({ id, running }: Props) {
+export function ApplicationsPage({ id, written }: Props) {
   const [applications, setApplications] = useState<ApplicationSummary[] | null>(null);
   const [error, attempt] = useAttempt();
 
-  // New ones may have been written when the work in the background ends
+  // When the page opens, and every time a new one is finished
   useEffect(() => {
-    if (!running) void attempt(async () => setApplications(await getApplications()));
-  }, [running, attempt]);
+    void attempt(async () => setApplications(await getApplications()));
+  }, [written, attempt]);
 
   if (id) return <ApplicationView key={id} id={id} />;
 

@@ -27,11 +27,6 @@ export function TaskStatus({ task }: { task: Task }) {
       {task.messages.map((message, index) => (
         <p key={index}>{message}</p>
       ))}
-      {task.kind === "applications" && task.state === "done" && (
-        <p>
-          <a href="#/ansokningar">Läs igenom dem</a> innan du skickar dem.
-        </p>
-      )}
     </section>
   );
 }

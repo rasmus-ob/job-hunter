@@ -7,16 +7,19 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from api.profile import load_finished_profile
-from api.task import Task, TaskError, start_task, tasks
+from api.task import Task, start_task, tasks
+from api.writer import Writer, Writing
 from core.ai import AiError
 from flow import JobFlow
 from job_searcher.municipalities import fetch_municipalities
+from matching.job_memory import CHOSEN, REJECTED
 from matching.rank import Match
 from writing.company import find_company_facts
 from writing.saved_applications import SavedApplication
 
 router = APIRouter(prefix="/api")
 flow = JobFlow()
+writer = Writer()
 
 
 class JobView(BaseModel):
@@ -32,7 +35,7 @@ class JobView(BaseModel):
     description: str
     url: str
     status: str  # seen, chosen or rejected
-    score: int
+    score: int  # Percent, more than 100 for a rare job
     reason: str
     merits: str
     missing: list[str]
@@ -42,10 +45,6 @@ class JobView(BaseModel):
 
 class RejectBody(BaseModel):
     reason: str = Field("", max_length=500)
-
-
-class ApplicationsBody(BaseModel):
-    job_ids: list[str] = Field(min_length=1)
 
 
 class LetterBody(BaseModel):
@@ -100,12 +99,31 @@ def reject_job(job_id: str, body: RejectBody) -> JobView:
     return _job_view(match)
 
 
-@router.post("/applications", status_code=202)
-def start_applications(body: ApplicationsBody) -> Task:
-    """Write a CV and a letter for each chosen job, in the background."""
+@router.post("/jobs/{job_id}/undo-reject")
+def undo_reject(job_id: str) -> JobView:
+    """Put a rejected job back among those to choose from."""
     flow.load()
-    matches = [_find_match(job_id) for job_id in dict.fromkeys(body.job_ids)]
-    return start_task("applications", lambda task: _write(task, matches))
+    match = _find_match(job_id)
+    if flow.status(match.job) == REJECTED:
+        flow.undo_reject(match.job)
+    return _job_view(match)
+
+
+@router.post("/jobs/{job_id}/approve", status_code=202)
+def approve_job(job_id: str) -> list[Writing]:
+    """Write a CV and a letter for the job, in the background."""
+    flow.load()
+    match = _find_match(job_id)
+    if flow.status(match.job) == CHOSEN:
+        raise HTTPException(409, "Jobbet har redan en ansökan.")
+    writer.add(job_id, match.job.title, lambda: _write(match))
+    return writer.all()
+
+
+@router.get("/writings")
+def get_writings() -> list[Writing]:
+    """Show the applications that are being written, and how the earlier ones ended."""
+    return writer.all()
 
 
 @router.get("/applications")
@@ -157,29 +175,13 @@ def _search(task: Task) -> None:
         task.messages.append(f"{failed} jobb kunde inte bedömas. De provas igen nästa gång.")
 
 
-def _write(task: Task, matches: list[Match]) -> None:
-    task.next_step("Läser profilen")
+def _write(match: Match) -> None:
     profile = load_finished_profile(fetch_municipalities())
-    folder = flow.new_output_folder()
-
-    task.next_step("Skriver ansökningar", len(matches))
-    written = 0
-    for number, match in enumerate(matches, start=1):
-        task.step = f"Skriver ansökan: {match.job.title}"
-        try:
-            facts = find_company_facts(match.job)
-        except AiError:
-            facts = []  # The letter can be written without them
-        try:
-            flow.write_application(match, profile, facts, folder)
-            written += 1
-        except AiError as error:
-            task.messages.append(f"{match.job.title}: {error}")
-        task.set_done(number)
-
-    if not written:
-        raise TaskError("Ingen ansökan kunde skrivas.")
-    task.messages.append(f"{written} av {len(matches)} ansökningar är klara.")
+    try:
+        facts = find_company_facts(match.job)
+    except AiError:
+        facts = []  # The letter can be written without them
+    flow.write_application(match, profile, facts, flow.new_output_folder())
 
 
 def _find_match(job_id: str) -> Match:

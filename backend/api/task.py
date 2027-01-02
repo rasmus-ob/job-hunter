@@ -24,7 +24,7 @@ class TaskBusyError(Exception):
 
 @dataclass
 class Task:
-    kind: Literal["none", "read", "search", "applications"] = "none"
+    kind: Literal["none", "read", "search"] = "none"
     state: Literal["idle", "running", "done", "failed"] = "idle"
     step: str = ""  # What is happening now, to show to the user
     done: int = 0
@@ -37,6 +37,20 @@ class Task:
 
     def set_done(self, done: int) -> None:
         self.done = done
+
+
+def run_safely(name: str, work: Callable[[], None]) -> str:
+    """Do the work. Returns what went wrong as a text for the user, empty if it worked."""
+    try:
+        work()
+    except (TaskError, AiError, ProfileError, MemoryFileError) as error:
+        return str(error)
+    except requests.RequestException:
+        return "Kunde inte hämta från Arbetsförmedlingen."
+    except Exception:
+        logging.exception("The task %s failed", name)
+        return "Något gick fel. Mer information finns i serverns fönster."
+    return ""
 
 
 class TaskRunner:
@@ -57,15 +71,7 @@ class TaskRunner:
         return task
 
     def _run(self, task: Task, work: Callable[[Task], None]) -> None:
-        try:
-            work(task)
-        except (TaskError, AiError, ProfileError, MemoryFileError) as error:
-            task.error = str(error)
-        except requests.RequestException:
-            task.error = "Kunde inte hämta från Arbetsförmedlingen."
-        except Exception:
-            logging.exception("The task %s failed", task.kind)
-            task.error = "Något gick fel. Mer information finns i serverns fönster."
+        task.error = run_safely(task.kind, lambda: work(task))
         # Last, so that nobody sees a finished task without its error
         task.state = "failed" if task.error else "done"
 

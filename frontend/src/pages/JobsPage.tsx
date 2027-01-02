@@ -1,98 +1,168 @@
 import { useEffect, useState } from "react";
-import { getJobs, rejectJob, startApplications, startSearch, type Job, type Task } from "../api";
+import {
+  approveJob,
+  getJobs,
+  isActive,
+  rejectJob,
+  startSearch,
+  undoReject,
+  type Job,
+  type Task,
+  type Writing,
+} from "../api";
+import { Deck, type Choice } from "../components/Deck";
 import { ErrorMessage } from "../components/ErrorMessage";
-import { JobCard } from "../components/JobCard";
+import { RejectReason } from "../components/RejectReason";
+import { TaskStatus } from "../components/TaskStatus";
 import { useAttempt } from "../useAttempt";
 
-const TABS: { status: Job["status"]; label: string; empty: string }[] = [
-  {
-    status: "seen",
-    label: "Att välja",
-    empty: "Inga jobb att välja mellan. Fyll i din profil och sök efter nya jobb.",
-  },
-  { status: "chosen", label: "Har ansökan", empty: "Du har inte skrivit någon ansökan än." },
-  { status: "rejected", label: "Nekade", empty: "Du har inte nekat något jobb." },
-];
+type Props = {
+  task: Task;
+  writings: Writing[];
+  onTask: (task: Task) => void;
+  onWritings: (writings: Writing[]) => void;
+};
 
-type Props = { running: boolean; onTask: (task: Task) => void };
-
-export function JobsPage({ running, onTask }: Props) {
+export function JobsPage({ task, writings, onTask, onWritings }: Props) {
   const [jobs, setJobs] = useState<Job[] | null>(null); // null = not loaded yet
-  const [tab, setTab] = useState<Job["status"]>("seen");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [topId, setTopId] = useState("");
+  const [showRejected, setShowRejected] = useState(false);
+  const [justRejected, setJustRejected] = useState<Job | null>(null);
   const [error, attempt] = useAttempt();
+  const searching = task.state === "running" && task.kind === "search";
+  const ended = writings.filter((writing) => !isActive(writing)).length;
 
   // When the page opens, and every time the work in the background ends
   useEffect(() => {
-    if (!running) void attempt(async () => setJobs(await getJobs()));
-  }, [running, attempt]);
+    if (!searching) void attempt(async () => setJobs(await getJobs()));
+  }, [searching, ended, attempt]);
 
-  const reject = (id: string, reason: string) =>
+  const change = (id: string, part: Partial<Job>) =>
+    setJobs((jobs) => jobs && jobs.map((job) => (job.id === id ? { ...job, ...part } : job)));
+
+  async function choose(job: Job, choice: Choice) {
+    // The card is gone at once, and comes back if the backend says no
+    change(job.id, { status: choice === "yes" ? "chosen" : "rejected" });
+    setJustRejected(choice === "no" ? job : null);
+    const worked = await attempt(async () => {
+      if (choice === "yes") onWritings(await approveJob(job.id));
+      else await rejectJob(job.id, "");
+    });
+    if (!worked) {
+      change(job.id, { status: "seen" });
+      setTopId(job.id);
+      setJustRejected(null);
+    }
+  }
+
+  const undo = (job: Job) =>
     attempt(async () => {
-      const changed = await rejectJob(id, reason);
-      setJobs((jobs) => jobs && jobs.map((job) => (job.id === id ? changed : job)));
-      setSelected((selected) => selected.filter((item) => item !== id));
+      change(job.id, await undoReject(job.id));
+      setTopId(job.id);
+      setJustRejected(null);
     });
 
-  const write = () =>
+  const giveReason = (job: Job, reason: string) =>
     attempt(async () => {
-      onTask(await startApplications(selected));
-      setSelected([]);
-      window.scrollTo({ top: 0 });
+      await rejectJob(job.id, reason);
+      setJustRejected(null);
     });
 
-  const shown = jobs?.filter((job) => job.status === tab) ?? [];
+  const active = new Set(writings.filter(isActive).map((writing) => writing.job_id));
+  const left = jobs?.filter((job) => job.status === "seen" && !active.has(job.id)) ?? [];
+  // The card on top stays there when better jobs arrive, so that nobody chooses the wrong one
+  const top = left.find((job) => job.id === topId) ?? left[0];
+  if (top && top.id !== topId) setTopId(top.id);
+
+  const rejected = jobs?.filter((job) => job.status === "rejected") ?? [];
+  const failed = writings.filter(
+    (writing) => writing.state === "failed" && left.some((job) => job.id === writing.job_id),
+  );
 
   return (
-    <>
-      <div className="title">
-        <h1>Jobb</h1>
-        <button
-          type="button"
-          disabled={running}
-          onClick={() => attempt(async () => onTask(await startSearch()))}
-        >
-          Sök nya jobb
-        </button>
-      </div>
-      <ErrorMessage text={error} />
-
-      <div className="tabs" role="group" aria-label="Visa jobb">
-        {TABS.map(({ status, label }) => (
+    <div className="jobs">
+      <section className="intro">
+        <h1>{headline(jobs, left.length, searching)}</h1>
+        <div className="choices">
           <button
-            key={status}
             type="button"
-            aria-pressed={tab === status}
-            onClick={() => setTab(status)}
+            disabled={task.state === "running"}
+            onClick={() => attempt(async () => onTask(await startSearch()))}
           >
-            {label} ({jobs?.filter((job) => job.status === status).length ?? 0})
+            Sök nya jobb
           </button>
+          {rejected.length > 0 && (
+            <button
+              type="button"
+              className="quiet"
+              aria-pressed={showRejected}
+              onClick={() => setShowRejected(!showRejected)}
+            >
+              {showRejected ? "Tillbaka till korten" : `Nekade (${rejected.length})`}
+            </button>
+          )}
+        </div>
+        <ErrorMessage text={error} />
+        {failed.map((writing) => (
+          <ErrorMessage key={writing.job_id} text={`${writing.title}: ${writing.error}`} />
         ))}
-      </div>
+        {(task.state === "running" || task.kind === "search") && <TaskStatus task={task} />}
+      </section>
 
-      {shown.map((job) => (
-        <JobCard
-          key={job.id}
-          job={job}
-          selected={selected.includes(job.id)}
-          onSelect={(on) =>
-            setSelected((ids) => (on ? [...ids, job.id] : ids.filter((id) => id !== job.id)))
-          }
-          onReject={(reason) => reject(job.id, reason)}
-        />
-      ))}
-      {jobs && shown.length === 0 && (
-        <p className="empty">{TABS.find(({ status }) => status === tab)?.empty}</p>
+      {showRejected && rejected.length > 0 ? (
+        <ul className="list card">
+          {rejected.map((job) => (
+            <li key={job.id} className="file">
+              <div>
+                <strong>{job.title}</strong>
+                <p className="muted">
+                  {job.employer} · {job.score}&nbsp;%
+                </p>
+              </div>
+              <button
+                type="button"
+                className="second"
+                aria-label={`Ångra ${job.title}`}
+                onClick={() => undo(job)}
+              >
+                Ångra
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="table">
+          {top ? (
+            <Deck top={top} jobs={left} onChoose={choose} />
+          ) : (
+            jobs && <p className="empty">{emptyText(searching, jobs.length)}</p>
+          )}
+          {justRejected ? (
+            <RejectReason
+              key={justRejected.id}
+              title={justRejected.title}
+              onReason={(reason) => giveReason(justRejected, reason)}
+              onUndo={() => undo(justRejected)}
+            />
+          ) : (
+            top && (
+              <p className="why muted">Dra åt höger för ja, åt vänster för nej</p>
+            )
+          )}
+        </div>
       )}
-
-      {selected.length > 0 && (
-        <footer>
-          <p>{selected.length === 1 ? "1 jobb valt" : `${selected.length} jobb valda`}</p>
-          <button type="button" disabled={running} onClick={write}>
-            Skriv CV och brev
-          </button>
-        </footer>
-      )}
-    </>
+    </div>
   );
+}
+
+function headline(jobs: Job[] | null, left: number, searching: boolean) {
+  if (!jobs) return "Hämtar dina jobb";
+  if (left > 0) return left === 1 ? "1 jobb väntar på dig" : `${left} jobb väntar på dig`;
+  return searching ? "Letar efter jobb åt dig" : "Redo för nya jobb?";
+}
+
+function emptyText(searching: boolean, jobs: number) {
+  if (searching) return "Korten dyker upp här när Claude har läst annonserna.";
+  if (jobs > 0) return "Du har gått igenom alla kort. Sök igen för att hitta nya.";
+  return "Fyll i din profil och sök, så dyker jobben upp här.";
 }

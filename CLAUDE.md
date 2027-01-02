@@ -25,7 +25,8 @@ job-hunter/
       app.py                startar API:et, släpper bara in den egna datorn
       jobs.py               adresserna för jobb och ansökningar
       profile.py            adresserna för profilen: filer, svar och meritlista
-      task.py               TaskRunner, kör ett arbete i taget i bakgrunden
+      task.py               TaskRunner, läser filer eller söker jobb i bakgrunden, ett i taget
+      writer.py             Writer, kön som skriver ansökningar medan studenten väljer vidare
     core/
       ai.py                 ask_ai(), enda stället som anropar Claude, och has_quote()
       privacy.py            tar bort och hittar e-post, telefon och personnummer
@@ -67,7 +68,7 @@ job-hunter/
       questions.ts        hur sidan ställer frågorna, svaren kontrolleras i backend
       useAttempt.ts       kör ett anrop och sparar felmeddelandet
       pages/              JobsPage, ProfilePage och ApplicationsPage
-      components/         delarna som sidorna består av
+      components/         delarna som sidorna består av, Deck är högen med kort
       styles.css          utseendet, utan extra bibliotek
 ```
 
@@ -121,7 +122,8 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 
 ## Matchning och brev
 
-- Claude bedömer varje jobb för sig: krav med citat ur annonsen och betyg 0-4 för önskemål, erfarenhet, tider och det som är viktigast för studenten. Koden räknar ut poängen med `WEIGHTS` i `rank.py`.
+- Claude bedömer varje jobb för sig: krav med citat ur annonsen och betyg 0-4 för önskemål, erfarenhet, tider och det som är viktigast för studenten. Koden räknar ut poängen i procent med `WEIGHTS` i `rank.py`.
+- Över 100 % är ett legendariskt jobb. `BONUSES` ger upp till 20 % extra när jobbet leder till drömjobbet eller studenten har det som är meriterande, men bara om inget krav saknas. Bonusen räknas inte mot `MIN_SCORE`.
 - Var optimistisk: hellre ett jobb för mycket än ett för lite. Krav som saknas ger avdrag (`PENALTIES`) och visas för studenten. Jobb där ett eller två krav saknas ska oftast vara kvar.
 - Två saker stoppar alltid ett jobb: det studenten inte vill jobba med, och krav i lag som studenten inte uppfyller, till exempel legitimation.
 - Ett krav räknas som saknat bara om citatet finns i annonsen. Annars är det oklart, och studenten får kolla själv.
@@ -158,8 +160,10 @@ React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` ge
 
 9. KLART: Flytta Python-koden till `backend/`.
 10. KLART: Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
-11. KLART: Bygg API:et för jobb, ansökningar och profil. Arbete i bakgrunden följer sidan med `GET /api/task`.
+11. KLART: Bygg API:et för jobb, ansökningar och profil. Arbete i bakgrunden följer sidan med `GET /api/task` och `GET /api/writings`.
 12. KLART: Bygg sidorna för jobb, profil och ansökningar. Nya fält i `questions.py` eller `background.py` behöver också en text i `questions.ts`.
+
+13. KLART: Jobben är kort som studenten drar åt höger eller vänster. Ja skriver CV och brev direkt, nej frågar efter en orsak som går att hoppa över. Färgerna finns överst i `styles.css`.
 
 **Senare:** publicera webbsidan för andra, med Supabase för inloggning och sparade uppgifter. Rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
 

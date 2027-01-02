@@ -296,6 +296,9 @@ class JobFlow:
     def reject(self, job: Job, reason: str) -> None:
         self._remember([job], REJECTED, reason)
 
+    def undo_reject(self, job: Job) -> None:
+        self._remember([job], SEEN)
+
     def new_output_folder(self) -> Path:
         """Return a new folder name every time, so that applications are never overwritten."""
         return OUTPUT / datetime.now().strftime("%Y-%m-%d_%H%M%S")

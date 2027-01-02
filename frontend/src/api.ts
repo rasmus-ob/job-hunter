@@ -11,7 +11,7 @@ export type Job = {
   description: string;
   url: string;
   status: "seen" | "chosen" | "rejected";
-  score: number;
+  score: number; // Percent, more than 100 for a rare job
   reason: string;
   merits: string;
   missing: string[];
@@ -20,12 +20,20 @@ export type Job = {
 };
 
 export type Task = {
-  kind: "none" | "read" | "search" | "applications";
+  kind: "none" | "read" | "search";
   state: "idle" | "running" | "done" | "failed";
   step: string;
   done: number;
   total: number; // 0 = not known
   messages: string[];
+  error: string;
+};
+
+/** An application that is being written in the background, or how it ended. */
+export type Writing = {
+  job_id: string;
+  title: string;
+  state: "waiting" | "writing" | "done" | "failed";
   error: string;
 };
 
@@ -91,8 +99,12 @@ export const getJobs = () => request<Job[]>("GET", "/jobs");
 export const startSearch = () => request<Task>("POST", "/jobs/search");
 export const rejectJob = (id: string, reason: string) =>
   request<Job>("POST", `/jobs/${encodeURIComponent(id)}/reject`, { reason });
-export const startApplications = (jobIds: string[]) =>
-  request<Task>("POST", "/applications", { job_ids: jobIds });
+export const undoReject = (id: string) => request<Job>("POST", `/jobs/${id}/undo-reject`);
+export const approveJob = (id: string) => request<Writing[]>("POST", `/jobs/${id}/approve`);
+export const getWritings = () => request<Writing[]>("GET", "/writings");
+
+/** The application is not finished yet. */
+export const isActive = ({ state }: Writing) => state === "waiting" || state === "writing";
 
 
 export const getProfile = () => request<Profile>("GET", "/profile");

@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { getTask, type Task } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getTask, getWritings, isActive, type Task, type Writing } from "./api";
+import { Celebration } from "./components/Celebration";
 import { ErrorMessage } from "./components/ErrorMessage";
 import { TaskStatus } from "./components/TaskStatus";
 import { ApplicationsPage } from "./pages/ApplicationsPage";
@@ -14,34 +15,47 @@ const PAGES = [
   { path: "ansokningar", label: "Ansökningar" },
 ];
 
-// Where the result of finished work is shown
-const RESULT_PAGE: Record<Task["kind"], string> = {
-  none: "",
-  read: "profil",
-  search: "jobb",
-  applications: "jobb",
-};
-
 export function App() {
   const [path, id] = useAddress();
   const [task, setTask] = useState<Task | null>(null);
   const [error, attempt] = useAttempt();
+  const [writings, setWritings] = useState<Writing[]>([]);
+  const [finished, setFinished] = useState<Writing | null>(null); // To celebrate
   const running = task?.state === "running";
+  const writing = writings.filter(isActive).length;
+
+  const refresh = useCallback(
+    () =>
+      attempt(async () => {
+        const [task, writings] = await Promise.all([getTask(), getWritings()]);
+        setTask(task);
+        setWritings(writings);
+      }),
+    [attempt],
+  );
 
   // Work may already be running when the page opens
   useEffect(() => {
-    void attempt(async () => setTask(await getTask()));
-  }, [attempt]);
+    void refresh();
+  }, [refresh]);
+
+  // Celebrate only what was finished while the page was open
+  const before = useRef<Writing[]>([]);
+  useEffect(() => {
+    const waited = new Set(before.current.filter(isActive).map((item) => item.job_id));
+    const done = writings.find((item) => item.state === "done" && waited.has(item.job_id));
+    if (done) setFinished(done);
+    before.current = writings;
+  }, [writings]);
+  const stopParty = useCallback(() => setFinished(null), []);
 
   // Ask how far the work has come until it ends, and try again if there is no contact
-  const waiting = running || error !== "";
+  const waiting = running || writing > 0 || error !== "";
   useEffect(() => {
     if (!waiting) return;
-    const timer = setInterval(() => {
-      void attempt(async () => setTask(await getTask()));
-    }, 1000);
+    const timer = setInterval(() => void refresh(), 1000);
     return () => clearInterval(timer);
-  }, [waiting, attempt]);
+  }, [waiting, refresh]);
 
   return (
     <>
@@ -55,6 +69,11 @@ export function App() {
               aria-current={page.path === path ? "page" : undefined}
             >
               {page.label}
+              {page.path === "ansokningar" && writing > 0 && (
+                <span className="badge" role="img" aria-label={`${writing} skrivs nu`}>
+                  {writing}
+                </span>
+              )}
             </a>
           ))}
         </nav>
@@ -62,10 +81,15 @@ export function App() {
 
       <main>
         <ErrorMessage text={error} />
-        {task && (running || RESULT_PAGE[task.kind] === path) && <TaskStatus task={task} />}
+        {/* The page for jobs shows it next to the cards */}
+        {task && path !== "jobb" && (running || (task.kind === "read" && path === "profil")) && (
+          <TaskStatus task={task} />
+        )}
 
         {/* Without contact at the start, the pages have nothing to show */}
-        {task && path === "jobb" && <JobsPage running={running} onTask={setTask} />}
+        {task && path === "jobb" && (
+          <JobsPage task={task} writings={writings} onTask={setTask} onWritings={setWritings} />
+        )}
         {task && path === "profil" && (
           <ProfilePage
             running={running}
@@ -74,8 +98,14 @@ export function App() {
             onChecked={() => setTask({ ...task, state: "idle" })}
           />
         )}
-        {task && path === "ansokningar" && <ApplicationsPage id={id} running={running} />}
+        {task && path === "ansokningar" && (
+          <ApplicationsPage id={id} written={writings.length - writing} />
+        )}
       </main>
+
+      {finished && (
+        <Celebration key={finished.job_id} title={finished.title} onClose={stopParty} />
+      )}
     </>
   );
 }

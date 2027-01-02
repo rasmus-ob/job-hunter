@@ -1,17 +1,25 @@
 :root {
-  --paper: #f3f5f1;
+  /* Cool pastels for surfaces, navy for text, one blue that pops and yellow for depth */
+  --page: #dce9ff;
+  --drift: #c6d8ff; /* Together with --ice the colors that move in the background */
+  --ice: #cdf3ff;
+  --blue: #b9ceff;
+  --butter: #ffe694;
+  --mint: #c4f5da;
   --card: #ffffff;
-  --ink: #17231f;
-  --muted: #55645e;
-  --line: #d3dad4;
-  --green: #14573f;
-  --green-light: #e2eee7;
-  --red: #96301f;
-  --red-light: #f8e7e2;
+  --soft: #f1f5fd;
+  --ink: #0d1b3e;
+  --muted: #4a5a80;
+  --line: #d5dff2;
+  --pop: #2347f0;
+  --green: #08784a;
+  --red: #a3201c;
+  --red-light: #ffd9d3;
+  --spring: cubic-bezier(0.2, 1.3, 0.4, 1);
 
   color: var(--ink);
-  background: var(--paper);
-  font: 1rem/1.5 system-ui, sans-serif;
+  background: var(--page);
+  font: 1rem/1.5 "SF Pro Rounded", "Segoe UI Variable Text", ui-rounded, system-ui, sans-serif;
 }
 
 * {
@@ -40,30 +48,70 @@ fieldset {
   border: 0;
 }
 
-/* Everything follows the same narrow column */
+body {
+  min-height: 100dvh;
+  overflow-x: clip; /* A card that leaves must not make the page wider */
+}
+
+/* Drifts from the bottom right corner to the top left. The colors repeat after half the layer,
+   which is how far it moves, so it starts over without a jump */
+body::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: 200%;
+  height: 200%;
+  background: repeating-linear-gradient(
+    to bottom right,
+    var(--page) 0%,
+    var(--drift) 17%,
+    var(--ice) 34%,
+    var(--page) 50%
+  );
+  pointer-events: none;
+  animation: drift 24s linear infinite;
+}
+
+@keyframes drift {
+  to {
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Everything follows the same column */
 header,
-main,
-footer {
+main {
   padding-inline: max(1rem, calc((100% - 46rem) / 2));
 }
 
-header,
-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding-block: 0.875rem;
+header:has(~ main > .jobs),
+main:has(> .jobs) {
+  padding-inline: max(1rem, calc((100% - 64rem) / 2));
 }
 
 header {
-  color: #fff;
-  background: var(--green);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 1rem;
+}
+
+header strong {
+  white-space: nowrap;
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 h1 {
-  font-size: 1.75rem;
-  line-height: 1.2;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
 h3 {
@@ -85,27 +133,26 @@ h3 {
 main {
   display: grid;
   gap: 1rem;
-  padding-block: 1.5rem 6rem; /* Room for the bar at the bottom */
-}
-
-footer {
-  position: fixed;
-  inset: auto 0 0;
-  background: var(--card);
-  border-top: 1px solid var(--line);
-  font-weight: 600;
+  padding-block: 0.75rem 4rem;
 }
 
 button {
   min-height: 2.75rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.25rem;
   color: #fff;
-  background: var(--green);
-  border: 1px solid transparent;
-  border-radius: 0.375rem;
+  background: var(--pop);
+  border: 0;
+  border-radius: 99rem;
   font: inherit;
-  font-weight: 600;
+  font-weight: 700;
+  overflow-wrap: normal;
   cursor: pointer;
+  transition: transform 0.25s var(--spring);
+}
+
+button:active:not(:disabled),
+.button:active {
+  transform: scale(0.95);
 }
 
 /* Links and file inputs that look like buttons */
@@ -114,11 +161,11 @@ button {
   align-items: center;
   width: fit-content;
   min-height: 2.75rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.25rem;
   color: #fff;
-  background: var(--green);
-  border: 1px solid transparent;
-  border-radius: 0.375rem;
+  background: var(--pop);
+  border: 0;
+  border-radius: 99rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
@@ -126,9 +173,8 @@ button {
 
 button.second,
 .button.second {
-  color: var(--green);
-  background: none;
-  border-color: var(--green);
+  color: var(--ink);
+  background: var(--blue);
 }
 
 .button input {
@@ -139,7 +185,7 @@ button.second,
 }
 
 .button:focus-within {
-  outline: 3px solid #d98a1f;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -156,55 +202,65 @@ button.quiet {
 
 button.quiet:hover {
   color: var(--ink);
-  border-color: var(--line);
+  text-decoration: underline;
 }
 
 :focus-visible {
-  outline: 3px solid #d98a1f;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 
 header nav {
   display: flex;
-  gap: 1.25rem;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  background: var(--card);
+  border-radius: 99rem;
 }
 
 header a {
-  padding-block: 0.5rem;
-  color: #fff;
-  border-bottom: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 1rem;
+  color: var(--muted);
+  border-radius: 99rem;
+  font-weight: 600;
   text-decoration: none;
 }
 
-header a:hover,
+header a:hover {
+  color: var(--ink);
+}
+
 header a[aria-current] {
-  border-bottom-color: #fff;
+  color: #fff;
+  background: var(--ink);
 }
 
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  border-bottom: 1px solid var(--line);
+/* How many applications are being written right now */
+.badge {
+  display: grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  color: #fff;
+  background: var(--pop);
+  border-radius: 99rem;
+  font-size: 0.8125rem;
+  animation: breathe 1.2s ease-in-out infinite alternate;
 }
 
-.tabs button {
-  padding-inline: 0;
-  color: var(--muted);
-  background: none;
-  border-radius: 0;
-  border-bottom: 3px solid transparent;
-}
-
-.tabs button[aria-pressed="true"] {
-  color: var(--green);
-  border-bottom-color: var(--green);
+@keyframes breathe {
+  to {
+    transform: scale(1.18);
+  }
 }
 
 .status {
   padding: 0.875rem 1rem;
-  background: var(--green-light);
-  border-radius: 0.375rem;
+  background: var(--butter);
+  border-radius: 1rem;
 }
 
 .status.failed {
@@ -214,7 +270,8 @@ header a[aria-current] {
 
 progress {
   width: 100%;
-  accent-color: var(--green);
+  height: 0.5rem;
+  accent-color: var(--pop);
 }
 
 .empty {
@@ -222,52 +279,410 @@ progress {
   color: var(--muted);
 }
 
-.job {
+/* The jobs: big words to the left and the pile of cards to the right */
+.jobs {
   display: grid;
-  grid-template-columns: 3.5rem 1fr;
-  gap: 1rem;
-  padding: 1.25rem;
+  grid-template-columns: 1fr 26rem;
+  gap: 1rem 4rem;
+}
+
+.intro {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  padding-top: 3rem;
+}
+
+.intro h1 {
+  font-size: clamp(1.75rem, 6.5vw, 4.5rem);
+}
+
+.jobs > .list {
+  align-content: start;
+}
+
+.table {
+  min-width: 0;
+}
+
+.table .empty {
+  display: grid;
+  place-items: center;
+  height: 24rem;
+  padding: 3rem;
+  color: var(--ink);
+  background: var(--blue);
+  border-radius: 2rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.pile {
+  position: relative;
+  z-index: 0;
+  height: clamp(24rem, calc(100dvh - 17.5rem), 38rem);
+  margin-bottom: 2.75rem; /* Room for the edges of the cards behind */
+}
+
+.job {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: 2rem;
+  transform-origin: 50% 100%;
+  transition:
+    transform 280ms cubic-bezier(0.3, 0.8, 0.4, 1),
+    background-color 280ms;
+  user-select: none;
 }
 
-.job.selected {
-  border-color: var(--green);
-  box-shadow: 0 0 0 1px var(--green);
+.job.dragging {
+  transition: none;
+  cursor: grabbing;
 }
 
-.score {
-  color: var(--green);
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1;
+.job[data-depth="0"] {
+  cursor: grab;
+  touch-action: pan-y; /* Sideways belongs to the deck, up and down scrolls */
+}
+
+.job[data-depth="1"] {
+  background: var(--blue);
+}
+
+.job[data-depth="2"] {
+  background: var(--butter);
+}
+
+.scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: open 0.35s ease-out;
+}
+
+.scroll:focus-visible {
+  outline-offset: -3px;
+  border-radius: 2rem;
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+  }
+}
+
+.hero {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.5rem;
+  background: var(--blue);
+}
+
+.match {
+  position: relative;
+  width: 10.5rem;
+}
+
+.match svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.match circle {
+  fill: none;
+  stroke: #ffffffb3;
+  stroke-width: 14;
+}
+
+.match .filled {
+  stroke: var(--pop);
+  stroke-linecap: round;
+}
+
+.match p {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 3.25rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
   font-variant-numeric: tabular-nums;
 }
 
-.score small {
+.match small {
+  margin-left: 0.25rem;
+  font-size: 1.375rem;
+}
+
+.great .hero {
+  background: var(--mint);
+}
+
+.great .filled,
+.legendary .filled {
+  stroke: var(--green);
+}
+
+.great .match p,
+.legendary .match p {
+  color: #04522f;
+}
+
+/* Over 100 %: the green moves, a light passes over it and the whole card glows */
+.legendary .hero {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, #7dffbe, #1fe08a, #c9ffe3, #1fe08a, #7dffbe) 0 0 / 300% 100%;
+  animation: shimmer 5s linear infinite;
+}
+
+.legendary .hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 40%, #ffffffd9 50%, transparent 60%);
+  transform: translateX(-100%);
+  animation: glint 2.8s ease-in-out infinite;
+}
+
+.legendary[data-depth="0"] {
+  animation: glow 1.4s ease-in-out infinite alternate;
+}
+
+.legend {
+  padding: 0.25rem 0.875rem;
+  color: #c9ffe3;
+  background: #04522f;
+  border-radius: 99rem;
+  font-weight: 700;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -300% 0;
+  }
+}
+
+@keyframes glint {
+  60%,
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes glow {
+  from {
+    box-shadow: 0 0 1rem #1fe08a66;
+  }
+  to {
+    box-shadow: 0 0 3rem 0.25rem #1fe08acc;
+  }
+}
+
+.stamp {
+  position: absolute;
+  top: 1.5rem;
+  padding: 0.25rem 1.25rem;
+  color: #fff;
+  border-radius: 99rem;
+  font-size: 1.75rem;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.stamp.yes {
+  left: 1.5rem;
+  background: var(--pop);
+  transform: rotate(-10deg);
+}
+
+.stamp.no {
+  right: 1.5rem;
+  background: var(--ink);
+  transform: rotate(10deg);
+}
+
+.decide {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 0.75rem;
+}
+
+.decide button {
+  min-height: 3.5rem;
+  font-size: 1.125rem;
+}
+
+.decide .no {
+  color: var(--ink);
+  background: var(--card);
+}
+
+/* Always the same height, so that the cards stay where they are */
+.why {
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  min-height: 5.5rem;
+  padding-top: 0.875rem;
+  text-align: center;
+}
+
+.why p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.why form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chips {
+  display: flex;
+  gap: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.chips button {
+  flex-shrink: 0;
+  padding-inline: 0.875rem;
+  color: var(--ink);
+  background: var(--card);
+  font-weight: 600;
+}
+
+.chips .undo {
+  background: var(--blue);
+}
+
+.celebration {
+  position: fixed;
+  inset: auto auto 1.5rem max(1rem, calc((100% - 64rem) / 2)); /* Never over the cards */
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 26rem;
+  max-width: calc(100% - 2rem);
+  padding: 1rem 1rem 1rem 1.5rem;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 1.5rem;
+  animation: pop 0.5s var(--spring);
+}
+
+.celebration p {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.celebration strong {
   display: block;
-  margin-top: 0.25rem;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-weight: 400;
+}
+
+.celebration a {
+  flex-shrink: 0;
+  padding: 0.625rem 1.25rem;
+  color: #fff;
+  background: var(--pop);
+  border-radius: 99rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(4rem) scale(0.8);
+  }
+}
+
+.confetti {
+  position: absolute;
+  inset: 0 50% auto;
+  z-index: -1;
+}
+
+.confetti i {
+  position: absolute;
+  width: 0.625rem;
+  height: 1rem;
+  background: var(--pop);
+  border-radius: 0.1875rem;
+  opacity: 0;
+  animation: burst 1.6s cubic-bezier(0.15, 0.8, 0.4, 1);
+}
+
+.confetti i:nth-child(4n + 1) {
+  background: #7fa4ff;
+}
+
+.confetti i:nth-child(4n + 2) {
+  background: #1fe08a;
+}
+
+.confetti i:nth-child(4n + 3) {
+  background: #ffc930;
+}
+
+@keyframes burst {
+  from {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+    transform: translate(var(--x), var(--y)) rotate(var(--turn));
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) + 5rem)) rotate(calc(var(--turn) * 2));
+  }
 }
 
 .content {
   display: grid;
-  gap: 0.75rem;
-  min-width: 0;
+  gap: 1rem;
+  padding: 1.5rem;
   overflow-wrap: anywhere;
+}
+
+.content h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.tags li {
+  padding: 0.25rem 0.75rem;
+  background: var(--soft);
+  border-radius: 99rem;
+  font-size: 0.875rem;
 }
 
 h2 {
   font-size: 1.125rem;
   line-height: 1.3;
-}
-
-.facts {
-  margin-top: -0.5rem;
-  color: var(--muted);
 }
 
 dl {
@@ -291,13 +706,13 @@ dd {
 
 summary {
   width: fit-content;
-  color: var(--green);
+  color: var(--pop);
   font-weight: 600;
   cursor: pointer;
 }
 
 a {
-  color: var(--green);
+  color: var(--pop);
 }
 
 .description {
@@ -325,19 +740,7 @@ a {
   flex-shrink: 0;
   width: 1.25rem;
   height: 1.25rem;
-  accent-color: var(--green);
-}
-
-.reject {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 0.5rem;
-  width: 100%;
-}
-
-.reject label {
-  flex: 1 1 16rem;
+  accent-color: var(--pop);
 }
 
 input:not([type="checkbox"], [type="radio"], [type="file"]),
@@ -348,19 +751,15 @@ select {
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
   color: inherit;
-  background: #fff;
-  border: 1px solid var(--muted);
-  border-radius: 0.375rem;
+  background: var(--soft);
+  border: 1px solid #8496bd;
+  border-radius: 0.875rem;
   font: inherit;
 }
 
 textarea {
   resize: vertical;
   field-sizing: content; /* Grows with the text, in browsers that can */
-}
-
-.reject input {
-  margin-top: 0.375rem;
 }
 
 .card,
@@ -370,10 +769,9 @@ textarea {
 }
 
 .card {
-  padding: 1.25rem;
+  padding: 1.5rem;
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
+  border-radius: 1.5rem;
   overflow-wrap: anywhere;
 }
 
@@ -383,7 +781,7 @@ textarea {
 }
 
 .proposal {
-  border-color: var(--green);
+  outline: 3px solid var(--ink);
 }
 
 .field {
@@ -427,6 +825,7 @@ legend {
 }
 
 .file label,
+.file button,
 .next button {
   flex-shrink: 0;
 }
@@ -441,8 +840,8 @@ legend {
 
 .next {
   padding: 0.875rem 1rem;
-  background: var(--green-light);
-  border-radius: 0.375rem;
+  background: var(--blue);
+  border-radius: 1rem;
 }
 
 .merits {
@@ -473,22 +872,13 @@ legend {
 
 pre {
   padding: 1rem;
-  background: var(--paper);
-  border-radius: 0.375rem;
+  background: var(--soft);
+  border-radius: 1rem;
   font: inherit;
   white-space: pre-wrap;
 }
 
 @media (max-width: 32rem) {
-  .job {
-    grid-template-columns: 1fr;
-  }
-
-  .score small {
-    display: inline;
-    margin-left: 0.375rem;
-  }
-
   dl > div {
     grid-template-columns: 1fr;
   }
@@ -498,8 +888,22 @@ pre {
   }
 
   header {
-    flex-wrap: wrap;
-    gap: 0 1rem;
+    padding-block: 0.625rem;
+  }
+
+  /* The menu needs the whole width */
+  header strong {
+    display: none;
+  }
+
+  header nav {
+    width: 100%;
+  }
+
+  header a {
+    flex: auto;
+    justify-content: center;
+    padding-inline: 0.5rem;
   }
 
   .file,
@@ -519,5 +923,59 @@ pre {
 
   .merits .muted {
     grid-row: 3;
+  }
+}
+
+@media (max-width: 60rem) {
+  .jobs {
+    grid-template-columns: minmax(0, 26rem);
+    justify-content: center;
+  }
+
+  .intro {
+    display: contents;
+  }
+
+  .jobs {
+    gap: 0.75rem;
+  }
+
+  /* Messages come after the cards, so that the buttons stay where they are */
+  .jobs .status {
+    order: 1;
+  }
+
+  .celebration {
+    inset: 0.5rem 1rem auto;
+    margin-inline: auto;
+  }
+
+  .confetti {
+    transform: scaleY(-1);
+  }
+
+  .pile {
+    height: clamp(22rem, calc(100dvh - 23.5rem), 36rem);
+  }
+
+  .hero {
+    padding: 1rem;
+  }
+
+  .match {
+    width: 8.5rem;
+  }
+
+  .match p {
+    font-size: 2.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

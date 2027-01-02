@@ -111,7 +111,7 @@ class JobHunter:
     def show_matches(self, matches: list[Match]) -> None:
         print(f"{len(matches)} jobb är värda att söka, de bästa först.")
         for number, match in enumerate(matches, start=1):
-            print(f"\n{number}. {match.job.title} ({match.score}/100)")
+            print(f"\n{number}. {match.job.title} ({match.score} %)")
             print(f"   {match.job.employer}, {match.job.municipality}")
             print(f"   {match.reason}")
             for requirement in match.gaps:

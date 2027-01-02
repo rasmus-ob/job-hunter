@@ -17,6 +17,9 @@ WORKERS = 8  # Questions sent at the same time
 WEIGHTS = {"wishes": 0.4, "experience": 0.2, "times": 0.2, "priorities": 0.2}
 RATINGS = [0, 1, 2, 3, 4]
 
+# Points on top, so that a rare job can get more than 100. Only if no requirement is missing
+BONUSES = {"dream_step": 10, "extra_merits": 10}
+
 # Points lost per requirement. A job usually stays when one or two are missing, but not three
 PENALTIES = {"yes": 0, "partly": 5, "unclear": 5, "no": 15}
 MAX_UNCLEAR_PENALTY = 15
@@ -54,6 +57,13 @@ Betygen är 0-4, där 0 är inte alls, 2 är delvis och 4 är mycket väl:
   steg mot drömjobbet (dream_job) och liknar det som studenten har tyckt om (likes_and_dislikes).
   Ge 2 om studenten eller annonsen inte säger något om det.
 
+Två betyg till, också 0-4, är en bonus för ovanligt bra jobb. Var sträng med dem:
+- dream_step: hur direkt jobbet leder till drömjobbet (dream_job). 4 är samma yrke eller en vanlig
+  väg dit, 2 är att studenten får nytta av jobbet där och 0 är att de inte hänger ihop.
+- extra_merits: hur mycket studenten har av det som annonsen önskar utöver kraven, alltså
+  nice_to_have och det som beskrivningen kallar meriterande. 4 är nästan allt, 2 är hälften och 0
+  är inget, eller att annonsen inte önskar något mer.
+
 chosen_jobs är jobb som studenten har valt att söka tidigare, och rejected_jobs är jobb som
 studenten har nekat och varför. Sänk det betyg som orsaken handlar om för jobb där samma orsak
 gäller. En orsak gäller bara det som den säger. Har studenten nekat ett butiksjobb för att det var
@@ -85,7 +95,7 @@ class Requirement:
 class Match:
     job: Job
     unwanted: bool  # Something the student does not want to work with
-    ratings: dict[str, int]  # One rating for each key in WEIGHTS
+    ratings: dict[str, int]  # One rating for each key in WEIGHTS and BONUSES
     requirements: list[Requirement]
     reason: str
     facts: str  # Merits that support the job, empty if there are none
@@ -107,6 +117,15 @@ class Match:
 
     @property
     def score(self) -> int:
+        """How well the job fits in percent. Only a job with a bonus can get more than 100."""
+        if any(item.met == "no" for item in self.requirements):
+            return self.base_score
+        # Jobs that were judged before there were bonuses have no ratings for them
+        bonus = sum(points * self.ratings.get(name, 0) for name, points in BONUSES.items())
+        return self.base_score + round(bonus / max(RATINGS))
+
+    @property
+    def base_score(self) -> int:
         """0-100, calculated here so that the same ratings always give the same score."""
         rating = sum(weight * self.ratings[name] for name, weight in WEIGHTS.items())
         penalty = sum(PENALTIES[item.met] for item in self.gaps)
@@ -115,7 +134,7 @@ class Match:
 
     @property
     def recommended(self) -> bool:
-        return self.possible and self.score >= MIN_SCORE
+        return self.possible and self.base_score >= MIN_SCORE
 
 
 def find_good_jobs(
@@ -133,7 +152,7 @@ def find_good_jobs(
 
 def fingerprint(profile: Profile) -> str:
     """Return a text that changes when a job could be judged differently than before."""
-    rules = [INSTRUCTIONS, WEIGHTS, PENALTIES, MAX_UNCLEAR_PENALTY, MIN_SCORE]
+    rules = [INSTRUCTIONS, WEIGHTS, BONUSES, PENALTIES, MAX_UNCLEAR_PENALTY, MIN_SCORE]
     text = json.dumps([rules, describe_student(profile)], ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -176,10 +195,13 @@ def judge_batch(jobs: list[Job], student: dict) -> list[Match]:
     matches = {}
     for item in answer["jobs"]:
         job = jobs_by_id[item["id"]]
+        ratings = {name: item[name] for name in [*WEIGHTS, *BONUSES]}
+        if not student["dream_job"]:
+            ratings["dream_step"] = 0
         matches[job.id] = Match(
             job=job,
             unwanted=item["unwanted"],
-            ratings={name: item[name] for name in WEIGHTS},
+            ratings=ratings,
             requirements=[
                 check_quote(Requirement(r["requirement"], r["quote"], r["met"], r["legal"]), job)
                 for r in item["requirements"]
@@ -217,7 +239,7 @@ def answer_schema(job_ids: list[str]) -> dict:
         requirements={"type": "array", "items": requirement},
         unwanted={"type": "boolean"},
         facts=text,
-        **{name: rating for name in WEIGHTS},
+        **{name: rating for name in [*WEIGHTS, *BONUSES]},
         reason=text,
     )
     return _object(jobs={"type": "array", "items": job})
@@ -289,5 +311,6 @@ def describe_job(job: Job) -> dict:
         "duration": job.duration,
         "experience_required": job.experience_required,
         "must_have": asdict(job.must_have),
+        "nice_to_have": asdict(job.nice_to_have),
         "description": job.description,
     }
