@@ -3,10 +3,15 @@ import { useEffect, type CSSProperties } from "react";
 const PIECES = 36;
 const SHOWN_MS = 7000;
 
-type Props = { title: string; onClose: () => void };
+type Props = {
+  heading: string;
+  text: string;
+  link: { href: string; label: string };
+  onClose: () => void;
+};
 
-/** A short party when a CV and a letter are ready. */
-export function Celebration({ title, onClose }: Props) {
+/** A short party when something is finished. */
+export function Celebration({ heading, text, link, onClose }: Props) {
   useEffect(() => {
     const timer = setTimeout(onClose, SHOWN_MS);
     return () => clearTimeout(timer);
@@ -20,11 +25,11 @@ export function Celebration({ title, onClose }: Props) {
         ))}
       </div>
       <p>
-        <strong>CV och brev är klara</strong>
-        {title}
+        <strong>{heading}</strong>
+        {text}
       </p>
-      <a href="#/ansokningar" onClick={onClose}>
-        Läs dem
+      <a href={link.href} onClick={onClose}>
+        {link.label}
       </a>
     </div>
   );

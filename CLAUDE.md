@@ -163,7 +163,7 @@ React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` ge
 11. KLART: Bygg API:et för jobb, ansökningar och profil. Arbete i bakgrunden följer sidan med `GET /api/task` och `GET /api/writings`.
 12. KLART: Bygg sidorna för jobb, profil och ansökningar. Nya fält i `questions.py` eller `background.py` behöver också en text i `questions.ts`.
 
-13. KLART: Jobben är kort som studenten drar åt höger eller vänster. Ja skriver CV och brev direkt, nej frågar efter en orsak som går att hoppa över. Färgerna finns överst i `styles.css`.
+13. KLART: Jobben är kort som studenten drar åt höger eller vänster. Ja skriver CV och brev direkt, nej frågar efter en orsak som går att hoppa över. Färgerna finns överst i `styles.css`. Profilen ställer en fråga i taget och visar svaren som brickor.
 
 **Senare:** publicera webbsidan för andra, med Supabase för inloggning och sparade uppgifter. Rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
 

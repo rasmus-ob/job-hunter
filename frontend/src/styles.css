@@ -86,8 +86,8 @@ main {
   padding-inline: max(1rem, calc((100% - 46rem) / 2));
 }
 
-header:has(~ main > .jobs),
-main:has(> .jobs) {
+header:has(~ main > :is(.jobs, .split, .applications)),
+main:has(> :is(.jobs, .split, .applications)) {
   padding-inline: max(1rem, calc((100% - 64rem) / 2));
 }
 
@@ -120,14 +120,6 @@ h3 {
 
 .muted {
   color: var(--muted);
-}
-
-.title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
 }
 
 main {
@@ -295,6 +287,214 @@ progress {
 
 .intro h1 {
   font-size: clamp(1.75rem, 6.5vw, 4.5rem);
+}
+
+/* Profile and applications: words that stay to the left while the rest scrolls */
+.split {
+  display: grid;
+  grid-template-columns: 19rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem 4rem;
+}
+
+.split .intro {
+  position: sticky;
+  top: 0;
+  padding-block: 2rem;
+  overflow-wrap: anywhere;
+}
+
+.split .intro h1 {
+  font-size: clamp(1.75rem, 6vw, 2.75rem);
+  hyphens: auto;
+}
+
+.split .intro .button {
+  margin-top: 0.75rem;
+}
+
+.parts,
+.group {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.group {
+  gap: 1rem;
+}
+
+.parts h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.progress {
+  display: grid;
+  gap: 1rem;
+}
+
+/* One question at a time. The shadows look like more cards behind it */
+.question {
+  display: grid;
+  gap: 1.25rem;
+  padding: 2rem;
+  background: var(--butter);
+  border-radius: 2rem;
+  animation: deal 0.45s var(--spring);
+}
+
+.question.more {
+  margin-bottom: 1.5rem;
+  box-shadow:
+    0 1.5rem 0 -0.75rem var(--blue),
+    0 2.5rem 0 -1.5rem var(--card);
+}
+
+.question > p:first-child {
+  font-weight: 600;
+}
+
+.question .field {
+  gap: 0.75rem;
+}
+
+.question .field > label,
+.question legend {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.question .field > label .muted,
+.question legend .muted {
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+.question .muted,
+.question .quiet {
+  color: var(--ink);
+}
+
+@keyframes deal {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) rotate(2deg);
+  }
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 0.75rem;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  width: 100%;
+  height: 100%;
+  padding: 1.125rem 1.25rem;
+  color: var(--ink);
+  background: var(--card);
+  border-radius: 1.25rem;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition:
+    transform 0.25s var(--spring),
+    background-color 0.2s;
+}
+
+a.tile:hover,
+button.tile:hover {
+  background: var(--butter);
+  transform: translateY(-0.25rem);
+}
+
+.tile span {
+  color: var(--muted);
+}
+
+.tiles .open {
+  grid-column: 1 / -1;
+}
+
+.applications {
+  display: grid;
+  gap: 1.5rem;
+  padding-top: 2rem;
+}
+
+.applications h1 {
+  font-size: clamp(1.75rem, 6.5vw, 4rem);
+}
+
+.applications .tiles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.applications .tile {
+  min-height: 11rem;
+  grid-template-rows: 1fr;
+  padding: 1.5rem;
+  border-radius: 2rem;
+}
+
+.applications li:nth-child(3n + 1) a {
+  background: var(--butter);
+}
+
+.applications li:nth-child(3n) a {
+  background: var(--blue);
+}
+
+.applications .tile span {
+  color: var(--ink);
+}
+
+.applications .tile strong {
+  margin-bottom: auto;
+  padding-bottom: 1rem;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.writing {
+  background: var(--blue);
+  animation: wait 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes wait {
+  to {
+    background: var(--butter);
+  }
+}
+
+/* The three things to do before the application is sent */
+.steps {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li > * {
+  width: 100%;
+  justify-content: center;
+}
+
+.split .steps .button {
+  margin-top: 0;
 }
 
 .jobs > .list {
@@ -604,6 +804,16 @@ progress {
   text-decoration: none;
 }
 
+/* As wide as the words to the left */
+.split .celebration {
+  flex-wrap: wrap;
+  width: 19rem;
+}
+
+.split .celebration p {
+  white-space: normal;
+}
+
 @keyframes pop {
   from {
     opacity: 0;
@@ -846,18 +1056,51 @@ legend {
 
 .merits {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.75rem;
 }
 
 .merits li {
   display: grid;
-  grid-template-columns: 10rem 1fr auto;
-  align-items: start;
-  gap: 0.25rem 0.5rem;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 0.5rem;
+  padding: 0.875rem;
+  background: var(--card);
+  border-radius: 1.25rem;
+}
+
+.proposal .merits li {
+  background: var(--soft);
+}
+
+.merits select {
+  width: fit-content;
+  max-width: 100%;
+  background: var(--blue);
+  border: 0;
+  border-radius: 99rem;
+  font-weight: 600;
+}
+
+.merits button {
+  grid-area: 1 / 2;
+}
+
+.merits textarea {
+  grid-column: 1 / -1;
+  background: none;
+  border-color: var(--line);
 }
 
 .merits .muted {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
+  padding-inline: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.group > button {
+  justify-self: start;
 }
 
 .list li + li {
@@ -910,20 +1153,6 @@ pre {
   .next {
     flex-wrap: wrap;
   }
-
-  .merits li {
-    grid-template-columns: 1fr auto;
-  }
-
-  .merits textarea,
-  .merits .muted {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  .merits .muted {
-    grid-row: 3;
-  }
 }
 
 @media (max-width: 60rem) {
@@ -932,8 +1161,30 @@ pre {
     justify-content: center;
   }
 
-  .intro {
+  .jobs .intro {
     display: contents;
+  }
+
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split .intro {
+    position: static;
+    padding-block: 0.5rem;
+  }
+
+  .progress {
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+
+  .applications {
+    padding-top: 0.5rem;
+  }
+
+  .question {
+    padding: 1.5rem;
   }
 
   .jobs {

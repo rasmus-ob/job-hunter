@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getProfile, type Profile, type Task } from "../api";
 import { Answers } from "../components/Answers";
+import { Celebration } from "../components/Celebration";
 import { ErrorMessage } from "../components/ErrorMessage";
 import { Files } from "../components/Files";
 import { Merits } from "../components/Merits";
+import { ProfileProgress } from "../components/ProfileProgress";
 import { ProposalReview } from "../components/ProposalReview";
 import { useAttempt } from "../useAttempt";
 
@@ -15,46 +17,64 @@ type Props = {
 
 export function ProfilePage({ running, onTask, onChecked }: Props) {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [party, setParty] = useState(false);
   const [error, attempt] = useAttempt();
+  const stopParty = useCallback(() => setParty(false), []);
 
   // When the page opens, and every time the work in the background ends
   useEffect(() => {
     if (!running) void attempt(async () => setProfile(await getProfile()));
   }, [running, attempt]);
 
-  return (
-    <>
-      <div className="title">
-        <h1>Profil</h1>
-        {profile?.ready && !profile.proposal && <a href="#/jobb">Profilen är klar. Sök jobb</a>}
-      </div>
-      <ErrorMessage text={error} />
+  if (!profile) return <ErrorMessage text={error} />;
 
-      {profile && (
-        <>
-          <Files profile={profile} running={running} onProfile={setProfile} onTask={onTask} />
-          {profile.proposal ? (
-            // The rest waits, so that the student checks what Claude found first
-            <ProposalReview
-              proposal={profile.proposal}
-              kinds={profile.merit_kinds}
-              onProfile={(profile) => {
-                setProfile(profile);
-                onChecked();
-              }}
+  function update(changed: Profile) {
+    setProfile(changed);
+    if (changed.ready && !profile?.ready) setParty(true);
+  }
+
+  return (
+    <div className="split">
+      <ProfileProgress profile={profile} />
+
+      <div className="parts">
+        <ErrorMessage text={error} />
+        {profile.messages.map((message) => (
+          <p key={message} className="status">
+            {message}
+          </p>
+        ))}
+        <Files profile={profile} running={running} onProfile={update} onTask={onTask} />
+        {profile.proposal ? (
+          // The rest waits, so that the student checks what Claude found first
+          <ProposalReview
+            proposal={profile.proposal}
+            kinds={profile.merit_kinds}
+            onProfile={(profile) => {
+              update(profile);
+              onChecked();
+            }}
+          />
+        ) : (
+          <>
+            <Answers profile={profile} onProfile={update} />
+            <Merits
+              key={profile.merits.map((merit) => merit.kind + merit.text).join("|")}
+              profile={profile}
+              onProfile={update}
             />
-          ) : (
-            <>
-              <Answers profile={profile} onProfile={setProfile} />
-              <Merits
-                key={profile.merits.map((merit) => merit.kind + merit.text).join("|")}
-                profile={profile}
-                onProfile={setProfile}
-              />
-            </>
-          )}
-        </>
+          </>
+        )}
+      </div>
+
+      {party && (
+        <Celebration
+          heading="Din profil är klar"
+          text="Nu kan Claude hitta jobb åt dig"
+          link={{ href: "#/jobb", label: "Hitta jobb" }}
+          onClose={stopParty}
+        />
       )}
-    </>
+    </div>
   );
 }

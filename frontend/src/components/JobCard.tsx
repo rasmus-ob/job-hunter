@@ -10,7 +10,7 @@ export function JobCard({ job }: { job: Job }) {
   return (
     <>
       <div className="hero">
-        <MatchScore score={job.score} />
+        <MatchScore score={job.score} label={`Matchar dig till ${job.score} procent`} />
         {job.score > 100 && <p className="legend">Legendarisk match</p>}
       </div>
 

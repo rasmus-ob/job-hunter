@@ -80,6 +80,17 @@ export function Field({ question, value, onChange, note }: Props) {
   );
 }
 
+/** The answer as the student should see it. */
+export function showAnswer(question: Question, value: string): string {
+  if (!value.trim()) return "Inget svar";
+  if (question.type === "yes-no") return readYesNo(value) === "ja" ? "Ja" : "Nej";
+  if (question.type !== "job-types") return value;
+  const chosen = readJobTypes(value);
+  return JOB_TYPES.filter((type) => chosen.includes(type.value))
+    .map((type) => type.label)
+    .join(", ");
+}
+
 /** The terminal also accepts numbers and "alla". */
 function readJobTypes(value: string): string[] {
   const all = JOB_TYPES.map((type) => type.value);

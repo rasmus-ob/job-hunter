@@ -26,7 +26,7 @@ export function Merits({ profile, onProfile }: Props) {
   }
 
   return (
-    <form className="card" onSubmit={submit}>
+    <form className="group" onSubmit={submit}>
       <h2>Dina meriter</h2>
       <p className="muted">
         Claude använder bara det som står här när jobb bedöms och brev skrivs.

@@ -98,13 +98,17 @@ export function App() {
             onChecked={() => setTask({ ...task, state: "idle" })}
           />
         )}
-        {task && path === "ansokningar" && (
-          <ApplicationsPage id={id} written={writings.length - writing} />
-        )}
+        {task && path === "ansokningar" && <ApplicationsPage id={id} writings={writings} />}
       </main>
 
       {finished && (
-        <Celebration key={finished.job_id} title={finished.title} onClose={stopParty} />
+        <Celebration
+          key={finished.job_id}
+          heading="CV och brev är klara"
+          text={finished.title}
+          link={{ href: "#/ansokningar", label: "Läs dem" }}
+          onClose={stopParty}
+        />
       )}
     </>
   );
