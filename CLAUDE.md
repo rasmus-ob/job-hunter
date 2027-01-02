@@ -58,12 +58,19 @@ job-hunter/
     cv/                     studentens filer, ignoreras av git
     saved/                  profile.json (profilen), jobs.json (minnet av jobb) och matches.json (bedömda jobb), ignoreras av git
     output/                 färdiga ansökningar, ignoreras av git
-  frontend/               React-sidan, finns inte än
+  frontend/               React-sidan
+    vite.config.ts        skickar /api vidare till Python
+    src/
+      api.ts              enda stället som anropar backend, med typerna för svaren
+      pages/JobsPage.tsx  jobblistan: söka, välja, neka och skriva ansökningar
+      components/         JobCard (ett jobb) och TaskStatus (hur långt arbetet har kommit)
+      styles.css          utseendet, utan extra bibliotek
 ```
 
 - `core` importerar aldrig från de andra modulerna.
 - Kör terminalprogrammet från `job-hunter/` med `.venv/bin/python backend/main.py`. `.venv` och `.env` ligger kvar i `job-hunter/`.
 - Starta API:et från `job-hunter/` med `.venv/bin/uvicorn --app-dir backend api.app:app`. Adresserna visas på `http://127.0.0.1:8000/docs`. Använd inte `--reload`, det avbryter arbete i bakgrunden.
+- Starta sidan från `frontend/` med `npm run dev`, i ett eget fönster medan API:et är igång. Den finns på `http://127.0.0.1:5173`. Kör `npm install` första gången, och `npm run build` för att kontrollera typerna.
 - API:et har ingen inloggning. Det får bara nås från den egna datorn, så ändra inte `--host`.
 - Sökvägar i resten av filen räknas från `backend/`.
 - Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. `main.py` frågar och visar, `flow.py` gör jobbet och sparar. Webbsidan ska använda `flow.py`.
@@ -146,7 +153,7 @@ React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` ge
 9. KLART: Flytta Python-koden till `backend/`.
 10. KLART: Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
 11. Bygg API:et. Del A är KLAR: jobb, ansökningar och arbete i bakgrunden, som sidan följer med `GET /api/task`. Del B återstår: profil, filer och meritlista.
-12. Bygg sidorna en i taget, jobblistan först. Sedan profil och ansökningar.
+12. Bygg sidorna en i taget. Jobblistan är KLAR. Sedan profil och ansökningar.
 
 **Senare:** publicera webbsidan för andra, med Supabase för inloggning och sparade uppgifter. Rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
 

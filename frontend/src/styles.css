@@ -1,0 +1,292 @@
+:root {
+  --paper: #f3f5f1;
+  --card: #ffffff;
+  --ink: #17231f;
+  --muted: #55645e;
+  --line: #d3dad4;
+  --green: #14573f;
+  --green-light: #e2eee7;
+  --red: #96301f;
+  --red-light: #f8e7e2;
+
+  color: var(--ink);
+  background: var(--paper);
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+/* Everything follows the same narrow column */
+header,
+main,
+footer {
+  padding-inline: max(1rem, calc((100% - 46rem) / 2));
+}
+
+header,
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.875rem;
+}
+
+header {
+  color: #fff;
+  background: var(--green);
+}
+
+h1 {
+  font-size: 1.25rem;
+}
+
+main {
+  display: grid;
+  gap: 1rem;
+  padding-block: 1.5rem 6rem; /* Room for the bar at the bottom */
+}
+
+footer {
+  position: fixed;
+  inset: auto 0 0;
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  color: #fff;
+  background: var(--green);
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+header button {
+  color: var(--green);
+  background: #fff;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+button.quiet {
+  color: var(--muted);
+  background: none;
+}
+
+button.quiet:hover {
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+:focus-visible {
+  outline: 3px solid #d98a1f;
+  outline-offset: 2px;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+nav button {
+  padding-inline: 0;
+  color: var(--muted);
+  background: none;
+  border-radius: 0;
+  border-bottom: 3px solid transparent;
+}
+
+nav button[aria-pressed="true"] {
+  color: var(--green);
+  border-bottom-color: var(--green);
+}
+
+.status {
+  padding: 0.875rem 1rem;
+  background: var(--green-light);
+  border-radius: 0.375rem;
+}
+
+.status.failed {
+  color: var(--red);
+  background: var(--red-light);
+}
+
+progress {
+  width: 100%;
+  accent-color: var(--green);
+}
+
+.empty {
+  padding-block: 2rem;
+  color: var(--muted);
+}
+
+.job {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.job.selected {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+
+.score {
+  color: var(--green);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.score small {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.content {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.facts {
+  margin-top: -0.5rem;
+  color: var(--muted);
+}
+
+dl {
+  display: grid;
+  gap: 0.375rem;
+}
+
+dl > div {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  column-gap: 1rem;
+}
+
+dt {
+  color: var(--muted);
+}
+
+dd {
+  grid-column: 2;
+}
+
+summary {
+  width: fit-content;
+  color: var(--green);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+a {
+  color: var(--green);
+}
+
+.description {
+  margin-block: 0.75rem;
+  white-space: pre-line;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.choose {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.choose input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--green);
+}
+
+.reject {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.reject label {
+  flex: 1 1 16rem;
+}
+
+.reject input {
+  display: block;
+  width: 100%;
+  margin-top: 0.375rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.375rem;
+  font: inherit;
+}
+
+@media (max-width: 32rem) {
+  .job {
+    grid-template-columns: 1fr;
+  }
+
+  .score small {
+    display: inline;
+    margin-left: 0.375rem;
+  }
+
+  dl > div {
+    grid-template-columns: 1fr;
+  }
+
+  dd {
+    grid-column: 1;
+  }
+}
