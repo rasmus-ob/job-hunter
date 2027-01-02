@@ -6,18 +6,16 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from api.task import Task, TaskBusyError, TaskError, TaskRunner
-from applicant.questions import all_questions
+from api.profile import load_finished_profile
+from api.task import Task, TaskError, start_task, tasks
 from core.ai import AiError
-from core.profile import Profile
-from flow import JobFlow, ProfileFlow
+from flow import JobFlow
 from job_searcher.municipalities import fetch_municipalities
 from matching.rank import Match
 from writing.company import find_company_facts
 from writing.saved_applications import SavedApplication
 
 router = APIRouter(prefix="/api")
-tasks = TaskRunner()
 flow = JobFlow()
 
 
@@ -83,7 +81,7 @@ def get_task() -> Task:
 @router.post("/jobs/search", status_code=202)
 def start_search() -> Task:
     """Search for new jobs and let Claude judge them, in the background."""
-    return _start("search", _search)
+    return start_task("search", _search)
 
 
 @router.get("/jobs")
@@ -107,7 +105,7 @@ def start_applications(body: ApplicationsBody) -> Task:
     """Write a CV and a letter for each chosen job, in the background."""
     flow.load()
     matches = [_find_match(job_id) for job_id in dict.fromkeys(body.job_ids)]
-    return _start("applications", lambda task: _write(task, matches))
+    return start_task("applications", lambda task: _write(task, matches))
 
 
 @router.get("/applications")
@@ -136,7 +134,7 @@ def get_cv_pdf(application_id: str) -> FileResponse:
 def _search(task: Task) -> None:
     task.next_step("Läser profilen")
     municipalities = fetch_municipalities()
-    profile = _load_profile(municipalities)
+    profile = load_finished_profile(municipalities)
 
     task.next_step("Hämtar annonser")
     jobs = flow.search(profile, municipalities)
@@ -161,7 +159,7 @@ def _search(task: Task) -> None:
 
 def _write(task: Task, matches: list[Match]) -> None:
     task.next_step("Läser profilen")
-    profile = _load_profile(fetch_municipalities())
+    profile = load_finished_profile(fetch_municipalities())
     folder = flow.new_output_folder()
 
     task.next_step("Skriver ansökningar", len(matches))
@@ -182,25 +180,6 @@ def _write(task: Task, matches: list[Match]) -> None:
     if not written:
         raise TaskError("Ingen ansökan kunde skrivas.")
     task.messages.append(f"{written} av {len(matches)} ansökningar är klara.")
-
-
-def _load_profile(municipalities: dict[str, str]) -> Profile:
-    profile = ProfileFlow(all_questions(list(municipalities)))
-    profile.load()
-    if profile.saved.cv is None:
-        raise TaskError("Det finns ingen profil än. Skapa den först.")
-    profile.remove_unusable_answers()
-    if missing := profile.missing_questions():
-        labels = ", ".join(question.label for question in missing)
-        raise TaskError(f"Profilen behöver nya svar på: {labels}.")
-    return profile.build()
-
-
-def _start(kind: str, work) -> Task:
-    try:
-        return tasks.start(kind, work)
-    except TaskBusyError:
-        raise HTTPException(409, "Något annat pågår redan. Vänta tills det är klart.") from None
 
 
 def _find_match(job_id: str) -> Match:

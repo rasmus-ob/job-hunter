@@ -253,7 +253,7 @@ class JobHunter:
             found = [a for number, a in enumerate(found, start=1) if number not in wrong]
         else:
             print("Hittade inga nya svar i filerna.")
-        flow.accept_answers(found)
+        flow.accept_answers({answer.question.field: answer.text for answer in found})
 
     def search_merits(self, flow: ProfileFlow) -> None:
         """List the merits in new and changed files, and let the user check the new ones."""

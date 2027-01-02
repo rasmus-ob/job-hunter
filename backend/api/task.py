@@ -7,6 +7,7 @@ from threading import Lock, Thread
 from typing import Literal
 
 import requests
+from fastapi import HTTPException
 
 from applicant.saved_profile import ProfileError
 from core.ai import AiError
@@ -23,7 +24,7 @@ class TaskBusyError(Exception):
 
 @dataclass
 class Task:
-    kind: Literal["none", "search", "applications"] = "none"
+    kind: Literal["none", "read", "search", "applications"] = "none"
     state: Literal["idle", "running", "done", "failed"] = "idle"
     step: str = ""  # What is happening now, to show to the user
     done: int = 0
@@ -67,3 +68,14 @@ class TaskRunner:
             task.error = "Något gick fel. Mer information finns i serverns fönster."
         # Last, so that nobody sees a finished task without its error
         task.state = "failed" if task.error else "done"
+
+
+tasks = TaskRunner()  # Shared by all addresses, so that only one task runs at a time
+
+
+def start_task(kind: str, work: Callable[[Task], None]) -> Task:
+    """Start the work, or tell the website that something else is running."""
+    try:
+        return tasks.start(kind, work)
+    except TaskBusyError:
+        raise HTTPException(409, "Något annat pågår redan. Vänta tills det är klart.") from None

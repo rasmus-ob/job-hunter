@@ -10,14 +10,16 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from api.jobs import router
+from api import jobs, profile
+from applicant.saved_profile import ProfileError
 from matching.job_memory import MemoryFileError
 
 LOCAL = ["localhost", "127.0.0.1"]
 
 load_dotenv()
 app = FastAPI(title="Job Hunter")
-app.include_router(router)
+app.include_router(jobs.router)
+app.include_router(profile.router)
 
 
 @app.middleware("http")
@@ -34,5 +36,6 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL)
 
 
 @app.exception_handler(MemoryFileError)
-def damaged_memory(request: Request, error: MemoryFileError) -> JSONResponse:
+@app.exception_handler(ProfileError)
+def damaged_file(request: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, status_code=500)

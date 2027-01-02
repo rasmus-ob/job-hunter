@@ -3,12 +3,14 @@
 Nothing here talks to the user. Whoever calls a step shows the result and asks the questions.
 """
 
+import shutil
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
 from threading import RLock
 
 from applicant.background import build_cv_text, save_cv_text
+from applicant.cv import CvError, read_cv
 from applicant.find_answers import FoundAnswer, find_answers
 from applicant.merits import find_merits
 from applicant.questions import Question
@@ -37,6 +39,7 @@ from writing.write import write_application
 # Personal data, ignored by git
 OUTPUT = Path(__file__).parent / "output"
 CV_FOLDER = Path(__file__).parent / "cv"
+UPLOADS = CV_FOLDER / "uploads"  # Copies made by the website, never the student's own files
 PROFILE_FILE = Path(__file__).parent / "saved" / "profile.json"
 JOBS_FILE = PROFILE_FILE.with_name("jobs.json")
 MATCHES_FILE = PROFILE_FILE.with_name("matches.json")
@@ -74,6 +77,60 @@ class ProfileFlow:
     def create_cv(self, answers: dict[str, str], jobs: list[tuple[str, str]]) -> Path:
         """Save answers about the student's background as a CV, and return the new file."""
         return save_cv_text(build_cv_text(answers, jobs), CV_FOLDER).resolve()
+
+    def upload_cv(self, name: str, data: bytes) -> list[str]:
+        """Save a copy of the CV and use it instead of the old one. Raises CvError."""
+        new = self._save_upload(name, data)
+        folder = UPLOADS / "cv"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir()
+        self.set_cv(new.replace(folder / name).resolve())
+        return self.update_files()
+
+    def upload_document(self, name: str, data: bytes) -> list[str]:
+        """Save a copy of a document. One with the same name is replaced. Raises CvError."""
+        new = self._save_upload(name, data)
+        new.replace(self._own_documents() / name)
+        return self.update_files()
+
+    def remove_document(self, name: str) -> list[str]:
+        """Stop using a document, and remove the merits that only stand there."""
+        (self._own_documents() / name).unlink(missing_ok=True)
+        messages = self.update_files()
+        self.remove_old_merits()
+        return messages
+
+    def _save_upload(self, name: str, data: bytes) -> Path:
+        """Save the file on its own first, so that one that cannot be read replaces nothing."""
+        folder = UPLOADS / "new"
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
+        file = folder / name
+        file.write_bytes(data)
+        try:
+            read_cv(str(file))
+        except CvError as error:
+            file.unlink()
+            raise CvError(str(error).replace(str(file), name)) from error
+        return file
+
+    def _own_documents(self) -> Path:
+        """Return the website's folder for documents.
+
+        If the student chose another folder in the terminal, its documents are copied here, so
+        that nothing is changed there. They keep their names, so they are not read again.
+        """
+        folder = UPLOADS / "documents"
+        if self.saved.folder != str(folder.resolve()):
+            shutil.rmtree(folder, ignore_errors=True)
+            folder.mkdir(parents=True)
+            for name in self.saved.documents:
+                original = Path(self.saved.folder or "") / name
+                if original.is_file():
+                    shutil.copyfile(original, folder / name)
+            self.saved.folder = str(folder.resolve())
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
 
     def update_files(self) -> list[str]:
         """Read new and changed files. Returns messages to show."""
@@ -117,10 +174,9 @@ class ProfileFlow:
             or answer.question.parse(old[answer.question.field]) != answer.value
         ]
 
-    def accept_answers(self, answers: list[FoundAnswer]) -> None:
-        """Save the answers that the student says are right."""
-        for answer in answers:
-            self.saved.answers[answer.question.field] = answer.text
+    def accept_answers(self, answers: dict[str, str]) -> None:
+        """Save the answers that the student says are right, by field."""
+        self.saved.answers |= answers
         for file in self._files():
             file.searched = True
         self.save()
@@ -146,7 +202,7 @@ class ProfileFlow:
     def accept_merits(self, name: str, merits: list[Merit]) -> None:
         """Add the merits that the student has checked."""
         known = valid_merits(self.saved)
-        if not self.saved.cv.in_merits:
+        if self.saved.cv and not self.saved.cv.in_merits:
             self.saved.name = name
         for file in self._files():
             file.in_merits = True
@@ -167,11 +223,11 @@ class ProfileFlow:
         return Merit(merit.kind, text, BY_STUDENT) if text else None
 
     def _files(self) -> list[SavedFile]:
-        return [self.saved.cv, *self.saved.documents.values()]
+        return [file for file in (self.saved.cv, *self.saved.documents.values()) if file]
 
     def _texts(self, wanted: Callable[[SavedFile], bool]) -> tuple[str, dict[str, str]]:
         """Return the text of the CV and of the other documents, if they are wanted."""
-        cv = self.saved.cv.text if wanted(self.saved.cv) else ""
+        cv = self.saved.cv.text if self.saved.cv and wanted(self.saved.cv) else ""
         documents = self.saved.documents.items()
         return cv, {name: file.text for name, file in documents if wanted(file)}
 

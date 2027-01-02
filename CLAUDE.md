@@ -24,6 +24,7 @@ job-hunter/
     api/
       app.py                startar API:et, släpper bara in den egna datorn
       jobs.py               adresserna för jobb och ansökningar
+      profile.py            adresserna för profilen: filer, svar och meritlista
       task.py               TaskRunner, kör ett arbete i taget i bakgrunden
     core/
       ai.py                 ask_ai(), enda stället som anropar Claude, och has_quote()
@@ -55,7 +56,7 @@ job-hunter/
       testset.py            den påhittade studenten, laddar jobs.json och answers.json
       label.py              Rasmus markerar vilka jobb som passar
       measure.py            jämför Claudes bedömning med markeringarna
-    cv/                     studentens filer, ignoreras av git
+    cv/                     studentens filer, och uploads/ med sidans kopior, ignoreras av git
     saved/                  profile.json (profilen), jobs.json (minnet av jobb) och matches.json (bedömda jobb), ignoreras av git
     output/                 färdiga ansökningar, ignoreras av git
   frontend/               React-sidan
@@ -71,6 +72,8 @@ job-hunter/
 - Kör terminalprogrammet från `job-hunter/` med `.venv/bin/python backend/main.py`. `.venv` och `.env` ligger kvar i `job-hunter/`.
 - Starta API:et från `job-hunter/` med `.venv/bin/uvicorn --app-dir backend api.app:app`. Adresserna visas på `http://127.0.0.1:8000/docs`. Använd inte `--reload`, det avbryter arbete i bakgrunden.
 - Starta sidan från `frontend/` med `npm run dev`, i ett eget fönster medan API:et är igång. Den finns på `http://127.0.0.1:5173`. Kör `npm install` första gången, och `npm run build` för att kontrollera typerna.
+- Hemsidan ändrar och tar bara bort sina egna kopior i `cv/uploads/`, aldrig studentens originalfiler.
+- Det Claude hittar i filerna är ett förslag (`Proposal` i `api/profile.py`) tills studenten har godkänt det. Det som studenten tar bort föreslås aldrig igen.
 - API:et har ingen inloggning. Det får bara nås från den egna datorn, så ändra inte `--host`.
 - Sökvägar i resten av filen räknas från `backend/`.
 - Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. `main.py` frågar och visar, `flow.py` gör jobbet och sparar. Webbsidan ska använda `flow.py`.
@@ -152,7 +155,7 @@ React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` ge
 
 9. KLART: Flytta Python-koden till `backend/`.
 10. KLART: Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
-11. Bygg API:et. Del A är KLAR: jobb, ansökningar och arbete i bakgrunden, som sidan följer med `GET /api/task`. Del B återstår: profil, filer och meritlista.
+11. KLART: Bygg API:et för jobb, ansökningar och profil. Arbete i bakgrunden följer sidan med `GET /api/task`.
 12. Bygg sidorna en i taget. Jobblistan är KLAR. Sedan profil och ansökningar.
 
 **Senare:** publicera webbsidan för andra, med Supabase för inloggning och sparade uppgifter. Rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.

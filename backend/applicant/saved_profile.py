@@ -72,7 +72,9 @@ def update_files(profile: SavedProfile) -> list[str]:
     messages = []
 
     cv = Path(profile.cv_path)
-    if not cv.is_file():
+    if not profile.cv_path:
+        pass  # The website lets the student add other documents before the CV
+    elif not cv.is_file():
         messages.append(f"Hittar inte {cv}. Använder CV:t som är sparat.")
     elif profile.cv is None or _hash(cv) != profile.cv.hash:
         try:

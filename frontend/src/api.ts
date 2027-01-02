@@ -20,7 +20,7 @@ export type Job = {
 };
 
 export type Task = {
-  kind: "none" | "search" | "applications";
+  kind: "none" | "read" | "search" | "applications";
   state: "idle" | "running" | "done" | "failed";
   step: string;
   done: number;
