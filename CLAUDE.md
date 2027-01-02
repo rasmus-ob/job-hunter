@@ -39,7 +39,8 @@ job-hunter/
     job_memory.py         JobMemory, minns sedda, valda, nekade och olämpliga jobb
     rank.py               Claude bedömer varje jobb, koden räknar ut poängen
   writing/
-    write.py              Profile + Job -> CV och brev
+    company.py            läser företagets egen sida och låter Claude välja fakta med citat
+    write.py              Profile + Job + fakta om företaget -> CV och brev
     cv_file.py            CV som text och PDF, med typsnittet i fonts/
     save.py               sparar varje ansökan i en egen mapp
   evaluation/             mäter matchningen, används bara under utveckling
@@ -69,7 +70,7 @@ job-hunter/
 
 Sökningen för varje `JobType` finns i `SEARCHES` i `job_searcher.py`. Gör en sökning per jobbtyp och slå ihop svaren på `id`. Sök bara när användaren ber om det. API:et är inte till för att ladda ner alla annonser.
 
-**Hämtas redan:** id, titel (`headline`), arbetsgivare, beskrivning, kommun, region, anställningstyp, arbetstid, varaktighet, sista ansökningsdag, `webpage_url`, e-post och länk från `application_details`, `experience_required`, `driving_license_required`, `must_have` och `nice_to_have`.
+**Hämtas redan:** id, titel (`headline`), arbetsgivare, beskrivning, kommun, region, anställningstyp, arbetstid, varaktighet, sista ansökningsdag, `webpage_url`, företagets egen sida (`employer_url`, finns i ungefär hälften av annonserna), e-post och länk från `application_details`, `experience_required`, `driving_license_required`, `must_have` och `nice_to_have`.
 
 `experience_required` och `driving_license_required` är `None` när annonsen inte anger något. Det betyder okänt, inte att kravet saknas.
 
@@ -103,6 +104,8 @@ Fält kan vara tomma eller `null`. Kraven står ofta bara i beskrivningen.
 - `experience_required` från API:et är nästan alltid `true` och går inte att lita på.
 - Meritlistan ersätter CV:t och dokumenten när Claude bedömer jobb och skriver. Då gäller studentens rättningar överallt. Filernas text skickas bara om listan saknas.
 - CV och brev får bara innehålla fakta från meritlistan och svaren. Hitta aldrig på erfarenhet.
+- Brevet får också använda en eller två fakta från företagets egen sida, om de hänger ihop med studenten. Aldrig beröm, och aldrig i CV:t. Fakta vars citat inte finns på sidan tas bort. De sparas i `annons.txt` så att studenten kan kontrollera dem.
+- Företagets sida läses bara för valda jobb: högst två sidor, `robots.txt` följs, och bara adresser på internet tillåts. Går den inte att läsa skrivs brevet ändå.
 - Spara länken till annonsen med varje ansökan.
 
 ## Plan

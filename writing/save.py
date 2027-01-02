@@ -21,6 +21,9 @@ def save_application(application: Application, folder: Path) -> Path:
         ("Ansök via länk", job.application_url),
         ("Ansök via e-post", job.application_email),
     ]
+    # Lets the student check what the letter says about the company
+    for fact in application.company_facts:
+        details.append(("Om företaget", f"{fact.text} ({fact.source})"))
     files = {
         "cv.txt": cv_to_text(application.cv),
         "brev.txt": application.letter,

@@ -50,6 +50,7 @@ class Job:
     driving_licenses: list[str]  # Often empty even when a license is required
     must_have: JobRequirements
     nice_to_have: JobRequirements
+    employer_url: str = ""  # The employer's own website
 
     @classmethod
     def from_payload(cls, payload: dict[str, Any]) -> Self:
@@ -83,4 +84,5 @@ class Job:
             driving_licenses=_labels(payload.get("driving_license")),
             must_have=JobRequirements.from_payload(payload.get("must_have")),
             nice_to_have=JobRequirements.from_payload(payload.get("nice_to_have")),
+            employer_url=employer.get("url") or "",
         )

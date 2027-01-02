@@ -41,6 +41,7 @@ from matching.job_memory import (
 )
 from matching.match import filter_jobs
 from matching.rank import Match, find_good_jobs, fingerprint
+from writing.company import CompanyFact, find_company_facts
 from writing.save import save_application
 from writing.write import write_application
 
@@ -194,7 +195,8 @@ class JobHunter:
         for number, match in enumerate(matches, start=1):
             print(f"Skriver ansökan {number} av {len(matches)}: {match.job.title}")
             try:
-                save_application(write_application(match, profile), folder)
+                facts = self.read_company(match.job)
+                save_application(write_application(match, profile, facts), folder)
             except AiError as error:
                 print(f"   Det gick inte: {error}")
                 continue
@@ -205,6 +207,21 @@ class JobHunter:
         if saved:
             print(f"\n{saved} av {len(matches)} ansökningar finns i {folder}")
             print("Läs igenom dem och rätta det som inte stämmer innan du skickar dem.")
+
+    def read_company(self, job: Job) -> list[CompanyFact]:
+        """Look for facts on the employer's website. The letter can be written without them."""
+        if not job.employer_url:
+            return []
+        try:
+            facts = find_company_facts(job)
+        except AiError as error:
+            print(f"   Kunde inte läsa om företaget: {error}")
+            return []
+        if facts:
+            print(f"   Hittade fakta på företagets sida: {len(facts)}")
+        else:
+            print("   Hittade inget användbart på företagets sida.")
+        return facts
 
     def create_profile(self, known_municipalities: list[str]) -> Profile:
         """Use the saved profile, and ask only about what is missing, new or outdated."""
