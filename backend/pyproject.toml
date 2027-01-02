@@ -8,10 +8,12 @@ version = "0.1.0"
 description = "Terminal program that helps students find summer and part-time jobs"
 requires-python = ">=3.11"
 dependencies = [
+    "fastapi>=0.170",
     "fpdf2>=2.8",
     "pypdf>=7.4",
     "python-dotenv>=1.2",
     "requests>=2.31",
+    "uvicorn>=0.58",
 ]
 
 # The program runs from the project folder, so only dependencies are installed

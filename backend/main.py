@@ -51,7 +51,7 @@ class JobHunter:
         print(f"Hittade {len(jobs)} jobb, {len(suitable)} är kvar efter bortsorteringen.")
 
         try:
-            self.jobs.load_memory()
+            self.jobs.load()
         except MemoryFileError as error:
             print(f"{error}\nAlla jobb räknas som nya.")
         new = self.choose_new_jobs(suitable, profile)

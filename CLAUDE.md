@@ -21,6 +21,10 @@ job-hunter/
   backend/                Python-koden
     main.py                 startar programmet, enda filen som pratar med användaren
     flow.py                 stegen i programmet: ProfileFlow (profilen) och JobFlow (jobben)
+    api/
+      app.py                startar API:et, släpper bara in den egna datorn
+      jobs.py               adresserna för jobb och ansökningar
+      task.py               TaskRunner, kör ett arbete i taget i bakgrunden
     core/
       ai.py                 ask_ai(), enda stället som anropar Claude, och has_quote()
       privacy.py            tar bort och hittar e-post, telefon och personnummer
@@ -39,24 +43,28 @@ job-hunter/
     matching/
       match.py              sorterar bort omöjliga jobb med vanlig kod
       job_memory.py         JobMemory, minns sedda, valda, nekade och olämpliga jobb
+      saved_matches.py      sparar de bedömda jobben, så att sidan kan visa dem igen
       rank.py               Claude bedömer varje jobb, koden räknar ut poängen
     writing/
       company.py            läser företagets egen sida och låter Claude välja fakta med citat
       write.py              Profile + Job + fakta om företaget -> CV och brev
       cv_file.py            CV som text och PDF, med typsnittet i fonts/
       save.py               sparar varje ansökan i en egen mapp
+      saved_applications.py läser sparade ansökningar och sparar ändrade brev
     evaluation/             mäter matchningen, används bara under utveckling
       testset.py            den påhittade studenten, laddar jobs.json och answers.json
       label.py              Rasmus markerar vilka jobb som passar
       measure.py            jämför Claudes bedömning med markeringarna
     cv/                     studentens filer, ignoreras av git
-    saved/                  profile.json (profilen) och jobs.json (minnet av jobb), ignoreras av git
+    saved/                  profile.json (profilen), jobs.json (minnet av jobb) och matches.json (bedömda jobb), ignoreras av git
     output/                 färdiga ansökningar, ignoreras av git
   frontend/               React-sidan, finns inte än
 ```
 
 - `core` importerar aldrig från de andra modulerna.
 - Kör terminalprogrammet från `job-hunter/` med `.venv/bin/python backend/main.py`. `.venv` och `.env` ligger kvar i `job-hunter/`.
+- Starta API:et från `job-hunter/` med `.venv/bin/uvicorn --app-dir backend api.app:app`. Adresserna visas på `http://127.0.0.1:8000/docs`. Använd inte `--reload`, det avbryter arbete i bakgrunden.
+- API:et har ingen inloggning. Det får bara nås från den egna datorn, så ändra inte `--host`.
 - Sökvägar i resten av filen räknas från `backend/`.
 - Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. `main.py` frågar och visar, `flow.py` gör jobbet och sparar. Webbsidan ska använda `flow.py`.
 
@@ -137,7 +145,7 @@ React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` ge
 
 9. KLART: Flytta Python-koden till `backend/`.
 10. KLART: Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
-11. Bygg API:et. Bedömningen av jobb körs i bakgrunden, så att sidan kan visa hur långt den har kommit.
+11. Bygg API:et. Del A är KLAR: jobb, ansökningar och arbete i bakgrunden, som sidan följer med `GET /api/task`. Del B återstår: profil, filer och meritlista.
 12. Bygg sidorna en i taget, jobblistan först. Sedan profil och ansökningar.
 
 **Senare:** publicera webbsidan för andra, med Supabase för inloggning och sparade uppgifter. Rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.

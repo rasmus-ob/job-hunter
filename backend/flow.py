@@ -6,6 +6,7 @@ Nothing here talks to the user. Whoever calls a step shows the result and asks t
 from collections.abc import Callable
 from datetime import date, datetime
 from pathlib import Path
+from threading import RLock
 
 from applicant.background import build_cv_text, save_cv_text
 from applicant.find_answers import FoundAnswer, find_answers
@@ -27,8 +28,10 @@ from job_searcher.job_searcher import JobSearcher
 from matching.job_memory import CHOSEN, REJECTED, SEEN, UNFIT, JobMemory
 from matching.match import filter_jobs
 from matching.rank import Match, find_good_jobs, fingerprint
+from matching.saved_matches import load_matches, save_matches
 from writing.company import CompanyFact
 from writing.save import save_application
+from writing.saved_applications import SavedApplication, list_applications
 from writing.write import write_application
 
 # Personal data, ignored by git
@@ -36,6 +39,7 @@ OUTPUT = Path(__file__).parent / "output"
 CV_FOLDER = Path(__file__).parent / "cv"
 PROFILE_FILE = Path(__file__).parent / "saved" / "profile.json"
 JOBS_FILE = PROFILE_FILE.with_name("jobs.json")
+MATCHES_FILE = PROFILE_FILE.with_name("matches.json")
 
 
 class ProfileFlow:
@@ -178,10 +182,20 @@ class JobFlow:
     def __init__(self):
         self.job_searcher = JobSearcher()
         self.memory = JobMemory(JOBS_FILE)
+        self.matches: list[Match] = []  # The good jobs, also from earlier runs
+        # The website can change a job while others are judged in the background
+        self._lock = RLock()
 
-    def load_memory(self) -> None:
-        """Read the jobs from earlier runs. If they are damaged, MemoryFileError is raised."""
-        self.memory.load(date.today())
+    def load(self) -> None:
+        """Read the jobs from earlier runs. If the memory is damaged, MemoryFileError is raised."""
+        with self._lock:
+            self.matches = load_matches(MATCHES_FILE, date.today())
+            self.memory.load(date.today())
+
+    def status(self, job: Job) -> str:
+        """Return SEEN, CHOSEN or REJECTED for a job in matches."""
+        known = self.memory.jobs.get(job.id)
+        return known.status if known else SEEN
 
     def search(self, profile: Profile, municipalities: dict[str, str]) -> list[Job]:
         """Fetch the ads. Raises requests.RequestException on failure."""
@@ -211,20 +225,20 @@ class JobFlow:
         profile.rejected_jobs = self.memory.rejected_jobs()
         matches, unfit = find_good_jobs(jobs, profile, on_progress)
 
-        for match in unfit:
-            self.memory.remember(match.job, UNFIT, fingerprint=fingerprint(profile))
-        self.memory.save()
+        with self._lock:
+            unfit_jobs = [match.job for match in unfit]
+            self._remember(unfit_jobs, UNFIT, fingerprint=fingerprint(profile))
+            judged = {job.id for job in jobs}
+            self.matches = [m for m in self.matches if m.job.id not in judged] + matches
+            save_matches(self.matches, MATCHES_FILE)
         return matches, len(jobs) - len(matches) - len(unfit)
 
     def mark_seen(self, matches: list[Match]) -> None:
         """Call this when the jobs have been shown."""
-        for match in matches:
-            self.memory.remember(match.job, SEEN)
-        self.memory.save()
+        self._remember([match.job for match in matches], SEEN)
 
     def reject(self, job: Job, reason: str) -> None:
-        self.memory.remember(job, REJECTED, reason)
-        self.memory.save()
+        self._remember([job], REJECTED, reason)
 
     def new_output_folder(self) -> Path:
         """Return a new folder name every time, so that applications are never overwritten."""
@@ -238,6 +252,17 @@ class JobFlow:
         Returns the application's own folder.
         """
         target = save_application(write_application(match, profile, facts), folder)
-        self.memory.remember(match.job, CHOSEN)
-        self.memory.save()
+        self._remember([match.job], CHOSEN)
         return target
+
+    def applications(self) -> list[SavedApplication]:
+        """Return every saved application, the latest first."""
+        return list_applications(OUTPUT)
+
+    def _remember(
+        self, jobs: list[Job], status: str, reason: str = "", fingerprint: str = ""
+    ) -> None:
+        with self._lock:
+            for job in jobs:
+                self.memory.remember(job, status, reason, fingerprint)
+            self.memory.save()
