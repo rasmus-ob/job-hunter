@@ -18,42 +18,46 @@ Titta på de riktiga namnen först och byt inte namn på något utan att fråga.
 
 ```
 job-hunter/
-  main.py                 startar programmet, enda filen som pratar med användaren
-  core/
-    ai.py                 ask_ai(), enda stället som anropar Claude, och has_quote()
-    privacy.py            tar bort och hittar e-post, telefon och personnummer
-    profile.py            Profile, studentens uppgifter, och JobType
-    models/job.py         Job, modellen för en annons, och JobRequirements, kraven i den
-  applicant/
-    cv.py                 läser CV:t och en mapp med andra dokument (.pdf och .txt)
-    background.py         frågor som blir ett CV åt den som inte har något
-    questions.py          Question och alla frågor om sökningen
-    find_answers.py       låter Claude hitta svaren på frågorna i filerna
-    merits.py             låter Claude göra en meritlista med källa och citat
-    saved_profile.py      SavedProfile, sparar profilen och läser om ändrade filer
-  job_searcher/
-    job_searcher.py       JobSearcher, hämtar annonser och returnerar Job
-    municipalities.py     hämtar kommunernas namn och koder
-  matching/
-    match.py              sorterar bort omöjliga jobb med vanlig kod
-    job_memory.py         JobMemory, minns sedda, valda, nekade och olämpliga jobb
-    rank.py               Claude bedömer varje jobb, koden räknar ut poängen
-  writing/
-    company.py            läser företagets egen sida och låter Claude välja fakta med citat
-    write.py              Profile + Job + fakta om företaget -> CV och brev
-    cv_file.py            CV som text och PDF, med typsnittet i fonts/
-    save.py               sparar varje ansökan i en egen mapp
-  evaluation/             mäter matchningen, används bara under utveckling
-    testset.py            den påhittade studenten, laddar jobs.json och answers.json
-    label.py              Rasmus markerar vilka jobb som passar
-    measure.py            jämför Claudes bedömning med markeringarna
-  cv/                     studentens filer, ignoreras av git
-  saved/                  profile.json (profilen) och jobs.json (minnet av jobb), ignoreras av git
-  output/                 färdiga ansökningar, ignoreras av git
+  backend/                Python-koden
+    main.py                 startar programmet, enda filen som pratar med användaren
+    core/
+      ai.py                 ask_ai(), enda stället som anropar Claude, och has_quote()
+      privacy.py            tar bort och hittar e-post, telefon och personnummer
+      profile.py            Profile, studentens uppgifter, och JobType
+      models/job.py         Job, modellen för en annons, och JobRequirements, kraven i den
+    applicant/
+      cv.py                 läser CV:t och en mapp med andra dokument (.pdf och .txt)
+      background.py         frågor som blir ett CV åt den som inte har något
+      questions.py          Question och alla frågor om sökningen
+      find_answers.py       låter Claude hitta svaren på frågorna i filerna
+      merits.py             låter Claude göra en meritlista med källa och citat
+      saved_profile.py      SavedProfile, sparar profilen och läser om ändrade filer
+    job_searcher/
+      job_searcher.py       JobSearcher, hämtar annonser och returnerar Job
+      municipalities.py     hämtar kommunernas namn och koder
+    matching/
+      match.py              sorterar bort omöjliga jobb med vanlig kod
+      job_memory.py         JobMemory, minns sedda, valda, nekade och olämpliga jobb
+      rank.py               Claude bedömer varje jobb, koden räknar ut poängen
+    writing/
+      company.py            läser företagets egen sida och låter Claude välja fakta med citat
+      write.py              Profile + Job + fakta om företaget -> CV och brev
+      cv_file.py            CV som text och PDF, med typsnittet i fonts/
+      save.py               sparar varje ansökan i en egen mapp
+    evaluation/             mäter matchningen, används bara under utveckling
+      testset.py            den påhittade studenten, laddar jobs.json och answers.json
+      label.py              Rasmus markerar vilka jobb som passar
+      measure.py            jämför Claudes bedömning med markeringarna
+    cv/                     studentens filer, ignoreras av git
+    saved/                  profile.json (profilen) och jobs.json (minnet av jobb), ignoreras av git
+    output/                 färdiga ansökningar, ignoreras av git
+  frontend/               React-sidan, finns inte än
 ```
 
 - `core` importerar aldrig från de andra modulerna.
-- Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. En webbsida ska kunna använda samma kod senare.
+- Kör terminalprogrammet från `job-hunter/` med `.venv/bin/python backend/main.py`. `.venv` och `.env` ligger kvar i `job-hunter/`.
+- Sökvägar i resten av filen räknas från `backend/`.
+- Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. Webbsidan ska använda samma kod.
 
 ## Hämta annonser (JobSearch)
 
@@ -114,7 +118,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 
 **Bättre matchning**
 
-1. BYGGT, väntar på markeringar: Mät: cirka 30 sparade annonser och en påhittad student, där Rasmus har markerat vilka jobb som passar. Ett kommando visar hur ofta Claude håller med: `python -m evaluation.measure`. Kör det före och efter varje ändring av matchningen.
+1. BYGGT, väntar på markeringar: Mät: cirka 30 sparade annonser och en påhittad student, där Rasmus har markerat vilka jobb som passar. Ett kommando visar hur ofta Claude håller med: `cd backend && ../.venv/bin/python -m evaluation.measure`. Kör det före och efter varje ändring av matchningen.
 2. KLART: Bedöm varje jobb för sig.
 3. KLART: Visa alla bra jobb i stället för fem. Studenten väljer vilka som får CV och brev.
 4. KLART: Sök bredare, även deltid och vikariat.
@@ -126,12 +130,21 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 7. KLART: Meritlista med källor, som studenten rättar en gång.
 8. KLART: Minne för jobb: sedda, valda och nekade med orsak. Visa bara nya jobb och ta hänsyn till tidigare val.
 
-**Senare:** rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
+**Webbsida på den egna datorn**
 
-Bygg inte databas, webbsida, inloggning, betalning eller automatiskt skickade ansökningar än.
+React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` genom JSON. API-nyckeln, reglerna och poängen finns bara i backend. `frontend/src/api.ts` är enda stället som anropar backend.
+
+9. KLART: Flytta Python-koden till `backend/`.
+10. Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
+11. Bygg API:et. Bedömningen av jobb körs i bakgrunden, så att sidan kan visa hur långt den har kommit.
+12. Bygg sidorna en i taget, jobblistan först. Sedan profil och ansökningar.
+
+**Senare:** publicera webbsidan för andra, med Supabase för inloggning och sparade uppgifter. Rekommendera utbildning utifrån krav som ofta saknas. Daglig körning. Att hitta och bedöma jobb ska därför fungera utan frågor, bara med en profil. Profil och minne sparas som JSON-filer.
+
+Bygg inte databas, inloggning, betalning eller automatiskt skickade ansökningar än.
 
 ## Säkerhet
 
 - API-nycklar ligger i `.env`, aldrig i koden.
-- `.env`, `cv/`, `saved/` och `output/` ska stå i `.gitignore`. Kontrollera det före varje commit.
+- `.env` och `cv/`, `saved/` och `output/` i `backend/` ska stå i `.gitignore`. Kontrollera det före varje commit.
 - Använd påhittade CV:n i tester och skriv inte ut hela CV:t i loggar.

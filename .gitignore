@@ -7,6 +7,10 @@ dist
 *.egg-info
 
 # Personal data: CV files and generated applications
+/backend/output/
+/backend/saved/
+/backend/cv/
+# Where they were before the code moved to backend/
 /output/
 /saved/
 /cv/
