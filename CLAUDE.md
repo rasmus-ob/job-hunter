@@ -20,6 +20,7 @@ Titta på de riktiga namnen först och byt inte namn på något utan att fråga.
 job-hunter/
   backend/                Python-koden
     main.py                 startar programmet, enda filen som pratar med användaren
+    flow.py                 stegen i programmet: ProfileFlow (profilen) och JobFlow (jobben)
     core/
       ai.py                 ask_ai(), enda stället som anropar Claude, och has_quote()
       privacy.py            tar bort och hittar e-post, telefon och personnummer
@@ -57,7 +58,7 @@ job-hunter/
 - `core` importerar aldrig från de andra modulerna.
 - Kör terminalprogrammet från `job-hunter/` med `.venv/bin/python backend/main.py`. `.venv` och `.env` ligger kvar i `job-hunter/`.
 - Sökvägar i resten av filen räknas från `backend/`.
-- Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. Webbsidan ska använda samma kod.
+- Bara `main.py` och kommandona i `evaluation/` använder `input()` och `print()`. `main.py` frågar och visar, `flow.py` gör jobbet och sparar. Webbsidan ska använda `flow.py`.
 
 ## Hämta annonser (JobSearch)
 
@@ -135,7 +136,7 @@ Målet på sikt är att programmet hittar nya jobb varje dag. Gör matchningen b
 React i `frontend/` (Vite och TypeScript) pratar med FastAPI i `backend/api/` genom JSON. API-nyckeln, reglerna och poängen finns bara i backend. `frontend/src/api.ts` är enda stället som anropar backend.
 
 9. KLART: Flytta Python-koden till `backend/`.
-10. Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
+10. KLART: Flytta stegen ur `main.py` till `backend/flow.py`, som terminalen och API:et delar.
 11. Bygg API:et. Bedömningen av jobb körs i bakgrunden, så att sidan kan visa hur långt den har kommit.
 12. Bygg sidorna en i taget, jobblistan först. Sedan profil och ansökningar.
 
